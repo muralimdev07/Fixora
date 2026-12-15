@@ -1,0 +1,116 @@
+{
+  "manifest": "fixora_ai_washing_machine_preliminary_evaluation_manifest",
+  "version": "1.0.0",
+  "appliance": "washing_machine",
+  "evaluation_stage": "preliminary_only",
+  "evaluation_note": "PRELIMINARY EVALUATION ONLY: All 15 images (6 reference + 9 preliminary evaluation) come from the same AI-generated batch and are not technician-verified real-world field photos. Do not treat metrics from this manifest as final real-world generalization performance.",
+  "source_annotations": "backend/datasets/annotations/washing_machine_labels.json",
+  "reference_manifest": "backend/datasets/reference/washing_machine_reference.json",
+  "total_evaluation_images": 9,
+  "categories": {
+    "door_seal_damage": 3,
+    "normal_condition": 3,
+    "water_leakage": 3
+  },
+  "evaluation_images": [
+    {
+      "image_id": "wm_dsd_003",
+      "image_filename": "WM003_DOOR_SEAL003.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM003_DOOR_SEAL003.png",
+      "category": "door_seal_damage",
+      "component": "rubber_door_gasket",
+      "visible_evidence": "Close-up showing fingers pulling back the edge of a front-load washing machine's grey rubber door gasket, exposing a distinct diamond-shaped tear/hole along the gasket fold.",
+      "possible_fault": "door_seal_damage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_dsd_004",
+      "image_filename": "WM004_DOOR_SEAL004.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM004_DOOR_SEAL004.png",
+      "category": "door_seal_damage",
+      "component": "rubber_door_gasket",
+      "visible_evidence": "Vertical left-side view of a grey rubber door boot gasket showing an open jagged tear through the middle ridge, extended cracking along the seam, and worn/frayed rubber deterioration near the lower fold.",
+      "possible_fault": "door_seal_damage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_dsd_005",
+      "image_filename": "WM005_DOOR_SEAL005.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM005_DOOR_SEAL005.png",
+      "category": "door_seal_damage",
+      "component": "rubber_door_gasket",
+      "visible_evidence": "Lower curve of a front-load washing machine's grey rubber door gasket showing an open diagonal tear/hole along the outer rubber fold with surrounding creasing.",
+      "possible_fault": "door_seal_damage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_norm_001",
+      "image_filename": "WM--5_Normalcondtion05.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM--5_Normalcondtion05.png",
+      "category": "normal_condition",
+      "component": "front_load_exterior_cabinet_and_door",
+      "visible_evidence": "Full front view of a white front-load washing machine standing upright on a dry tiled floor with an intact cabinet, closed glass door, closed lower service flap, and intact control panel/dial; no visible leaks or external damage.",
+      "possible_fault": null,
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_norm_004",
+      "image_filename": "WM003_Normalcondition03.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM003_Normalcondition03.png",
+      "category": "normal_condition",
+      "component": "top_load_exterior_cabinet_and_lid",
+      "visible_evidence": "Full front view of a metallic silver top-load washing machine standing on a dry tiled floor with a closed dark top lid, intact rear control panel, and clean cabinet surface; no visible leakage or external damage.",
+      "possible_fault": null,
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_norm_005",
+      "image_filename": "WM004_Normalcondition04.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM004_Normalcondition04.png",
+      "category": "normal_condition",
+      "component": "front_load_exterior_cabinet_and_door",
+      "visible_evidence": "Slightly angled front view of a white front-load washing machine standing on a dry tiled floor with a closed black-rimmed glass door, intact detergent drawer, control dial, and closed lower access cover; no visible leaks or external damage.",
+      "possible_fault": null,
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_leak_001",
+      "image_filename": "WM001_front_machine_water_nearby.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM001_front_machine_water_nearby.png",
+      "category": "water_leakage",
+      "component": "lower_cabinet_and_base_floor",
+      "visible_evidence": "Lower-left corner of a front-load washing machine showing water droplets and wet streaks running down the side and front cabinet panels, with water pooling around the black leveling foot and spreading across the tiled floor.",
+      "possible_fault": "water_leakage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_leak_002",
+      "image_filename": "WM002-waterleakage2.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM002-waterleakage2.png",
+      "category": "water_leakage",
+      "component": "top_lid_front_edge_and_cabinet",
+      "visible_evidence": "Front view of a silver top-load washing machine showing streams of water flowing/dripping from beneath the front edge of the closed top lid down the entire front panel and collecting into a large puddle on the tiled floor.",
+      "possible_fault": "water_leakage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_leak_003",
+      "image_filename": "WM003-waterleakage3.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM003-waterleakage3.png",
+      "category": "water_leakage",
+      "component": "lower_door_area_and_filter_panel",
+      "visible_evidence": "Lower-right front section of a silver front-load washing machine showing water droplets and streaks flowing from beneath the bottom edge of the closed door over the lower cabinet and drain filter flap, with water pooling on the floor underneath.",
+      "possible_fault": "water_leakage",
+      "source": "AI-generated",
+      "technician_verified": false
+    }
+  ]
+}

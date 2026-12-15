@@ -1,0 +1,341 @@
+{
+  "evaluation_stage": "preliminary_only",
+  "disclaimer": "PRELIMINARY EVALUATION ONLY: All 15 dataset images (6 reference + 9 evaluated) come from the same AI-generated batch and have technician_verified=false. Results do not represent real-world diagnostic accuracy.",
+  "evaluated_at": "2026-12-15T13:11:22.859Z",
+  "model_used": "gemini-3.5-flash-lite",
+  "manifests_used": {
+    "annotations": "backend/datasets/annotations/washing_machine_labels.json",
+    "reference": "backend/datasets/reference/washing_machine_reference.json",
+    "evaluation": "backend/datasets/evaluation/washing_machine_preliminary_evaluation.json"
+  },
+  "reference_context_summary": [
+    {
+      "image_id": "wm_leak_005",
+      "image_filename": "WM005-Waterleakege5.png",
+      "category": "water_leakage",
+      "component": "lower_door_area_and_base_floor"
+    },
+    {
+      "image_id": "wm_leak_004",
+      "image_filename": "WM004-Waterleakage4.png",
+      "category": "water_leakage",
+      "component": "rear_drain_hose_connection_and_floor"
+    },
+    {
+      "image_id": "wm_dsd_001",
+      "image_filename": "WM001_DOOR_SEAL001.png",
+      "category": "door_seal_damage",
+      "component": "rubber_door_gasket"
+    },
+    {
+      "image_id": "wm_dsd_002",
+      "image_filename": "WM002_DOOR_SEAL002.png",
+      "category": "door_seal_damage",
+      "component": "rubber_door_gasket"
+    },
+    {
+      "image_id": "wm_norm_003",
+      "image_filename": "WM002_Normalcondition02.png",
+      "category": "normal_condition",
+      "component": "front_load_exterior_cabinet_and_door"
+    },
+    {
+      "image_id": "wm_norm_002",
+      "image_filename": "WM001_Normalcondition01.png",
+      "category": "normal_condition",
+      "component": "top_load_exterior_cabinet_and_lid"
+    }
+  ],
+  "total_images_evaluated": 9,
+  "summary": {
+    "correct": 3,
+    "incorrect": 0,
+    "uncertain": 3,
+    "not_classifiable": 0,
+    "errors": 3,
+    "normal_false_positives": 0
+  },
+  "category_summary": {
+    "door_seal_damage": {
+      "total": 3,
+      "correct": 1,
+      "incorrect": 0,
+      "uncertain": 1,
+      "not_classifiable": 0,
+      "errors": 1
+    },
+    "water_leakage": {
+      "total": 3,
+      "correct": 2,
+      "incorrect": 0,
+      "uncertain": 0,
+      "not_classifiable": 0,
+      "errors": 1
+    },
+    "normal_condition": {
+      "total": 3,
+      "correct": 0,
+      "incorrect": 0,
+      "uncertain": 2,
+      "not_classifiable": 0,
+      "errors": 1,
+      "false_positives": 0
+    }
+  },
+  "limitations_and_observations": [
+    "Preliminary evaluation only: all 9 evaluation images and 6 reference images are AI-generated from the same synthetic batch.",
+    "All images remain unverified by a technician (technician_verified: false, verified_fault: null).",
+    "Evaluated using image-only intake (no user-reported symptoms) through the existing analyzeWashingMachineImage service.",
+    "External visual inspection cannot confirm hidden internal mechanical or electrical faults."
+  ],
+  "results": [
+    {
+      "image_id": "wm_dsd_003",
+      "image_filename": "WM003_DOOR_SEAL003.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM003_DOOR_SEAL003.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "door_seal_damage",
+      "expected_possible_fault": "door_seal_damage",
+      "predicted_category": "error",
+      "matches_expected": false,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": "Evaluation request failed: {\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+      "gemini_confidence": null,
+      "gemini_confidence_summary": null,
+      "visible_observations": [],
+      "identified_components": [],
+      "possible_visible_faults": [],
+      "status": "error",
+      "error": "{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}"
+    },
+    {
+      "image_id": "wm_dsd_004",
+      "image_filename": "WM004_DOOR_SEAL004.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM004_DOOR_SEAL004.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "door_seal_damage",
+      "expected_possible_fault": "door_seal_damage",
+      "predicted_category": "door_seal_damage",
+      "matches_expected": true,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": null,
+      "gemini_confidence": "high",
+      "gemini_confidence_summary": "The external photograph clearly shows a significant tear in the washing machine's rubber door gasket, which is the primary visible fault.",
+      "visible_observations": [
+        "A visible tear or rip is present in the rubber door gasket (bellows) of the washing machine.",
+        "The inner stainless steel drum and drum opening are partially visible.",
+        "The surrounding area of the rubber seal shows some wear and deformation."
+      ],
+      "identified_components": [
+        "Rubber door gasket / bellows",
+        "Washing machine drum",
+        "Front panel"
+      ],
+      "possible_visible_faults": [
+        "Torn or punctured rubber door gasket",
+        "Material fatigue and degradation of the seal"
+      ],
+      "status": "evaluated",
+      "error": null
+    },
+    {
+      "image_id": "wm_dsd_005",
+      "image_filename": "WM005_DOOR_SEAL005.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM005_DOOR_SEAL005.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "door_seal_damage",
+      "expected_possible_fault": "door_seal_damage",
+      "predicted_category": "uncertain",
+      "matches_expected": false,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": "Model output reported signals matching both door seal damage and water leakage.",
+      "gemini_confidence": "high",
+      "gemini_confidence_summary": "The image clearly shows a physical tear in the washing machine door gasket, which commonly causes water leaks during operation.",
+      "visible_observations": [
+        "A prominent tear or rip is visible in the lower section of the rubber door gasket (bellows).",
+        "The stainless steel inner drum and part of the plastic outer tub area are visible behind the gasket.",
+        "The rubber gasket shows some gray discoloration and minor wear around the torn area."
+      ],
+      "identified_components": [
+        "Washing machine door gasket",
+        "Rubber bellows",
+        "Stainless steel drum"
+      ],
+      "possible_visible_faults": [
+        "Torn or ruptured rubber door gasket which can lead to water leaks during cycles."
+      ],
+      "status": "evaluated",
+      "error": null
+    },
+    {
+      "image_id": "wm_norm_001",
+      "image_filename": "WM--5_Normalcondtion05.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM--5_Normalcondtion05.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "normal_condition",
+      "expected_possible_fault": null,
+      "predicted_category": "uncertain",
+      "matches_expected": false,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": "Model confidence was low and output did not map cleanly (no obvious external faults, damage, or leaks are visible in the photograph. | a front-loading lg washing machine is show).",
+      "gemini_confidence": "low",
+      "gemini_confidence_summary": "The washing machine appears clean and undamaged externally in the provided photo, and no user symptoms were reported. An external photograph alone cannot evaluate internal mechanical or electronic health.",
+      "visible_observations": [
+        "A front-loading LG washing machine is shown installed in a tiled indoor space.",
+        "The exterior cabinet, door assembly, control panel, detergent drawer, and lower service filter door appear clean and intact.",
+        "No external leaks, physical cracks, stains, or structural damage are visibly apparent on the machine body."
+      ],
+      "identified_components": [
+        "Front-load door and glass window",
+        "Program selection dial",
+        "Digital display and control interface",
+        "Detergent dispenser drawer",
+        "Lower service filter access panel"
+      ],
+      "possible_visible_faults": [
+        "No obvious external faults, damage, or leaks are visible in the photograph."
+      ],
+      "status": "evaluated",
+      "error": null
+    },
+    {
+      "image_id": "wm_norm_004",
+      "image_filename": "WM003_Normalcondition03.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM003_Normalcondition03.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "normal_condition",
+      "expected_possible_fault": null,
+      "predicted_category": "uncertain",
+      "matches_expected": false,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": "Model confidence was low and output did not map cleanly (no obvious external faults or damage are visible in the photograph. | a silver top-load washing machine with a black con).",
+      "gemini_confidence": "low",
+      "gemini_confidence_summary": "The washing machine appears in good external condition from the front view, with no specific user symptoms reported.",
+      "visible_observations": [
+        "A silver top-load washing machine with a black control console and lid is positioned against a tiled wall.",
+        "The body appears clean with no external dents or cracks visible from the front angle.",
+        "The top lid is closed."
+      ],
+      "identified_components": [
+        "Top-load washing machine chassis",
+        "Control panel console",
+        "Top lid",
+        "Leveling base"
+      ],
+      "possible_visible_faults": [
+        "No obvious external faults or damage are visible in the photograph."
+      ],
+      "status": "evaluated",
+      "error": null
+    },
+    {
+      "image_id": "wm_norm_005",
+      "image_filename": "WM004_Normalcondition04.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM004_Normalcondition04.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "normal_condition",
+      "expected_possible_fault": null,
+      "predicted_category": "error",
+      "matches_expected": false,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": "Evaluation request failed: {\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+      "gemini_confidence": null,
+      "gemini_confidence_summary": null,
+      "visible_observations": [],
+      "identified_components": [],
+      "possible_visible_faults": [],
+      "status": "error",
+      "error": "{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}"
+    },
+    {
+      "image_id": "wm_leak_001",
+      "image_filename": "WM001_front_machine_water_nearby.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM001_front_machine_water_nearby.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "water_leakage",
+      "expected_possible_fault": "water_leakage",
+      "predicted_category": "water_leakage",
+      "matches_expected": true,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": null,
+      "gemini_confidence": "medium",
+      "gemini_confidence_summary": "The image clearly shows water pooling at the base and running down the front of a washing machine, indicating an external water leak.",
+      "visible_observations": [
+        "Water pooling on the tiled floor near the lower right side and base of the washing machine",
+        "Water droplets and moisture streaks visible on the lower front casing and panel",
+        "Front-load washing machine housing, adjustable leveling foot, and lower service flap/filter access cover visible"
+      ],
+      "identified_components": [
+        "Washing machine outer casing",
+        "Leveling foot",
+        "Drain pump filter access panel",
+        "Lower front panel"
+      ],
+      "possible_visible_faults": [
+        "External water leakage pooling around the base and running down the lower panel"
+      ],
+      "status": "evaluated",
+      "error": null
+    },
+    {
+      "image_id": "wm_leak_002",
+      "image_filename": "WM002-waterleakage2.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM002-waterleakage2.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "water_leakage",
+      "expected_possible_fault": "water_leakage",
+      "predicted_category": "error",
+      "matches_expected": false,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": "Evaluation request failed: {\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+      "gemini_confidence": null,
+      "gemini_confidence_summary": null,
+      "visible_observations": [],
+      "identified_components": [],
+      "possible_visible_faults": [],
+      "status": "error",
+      "error": "{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}"
+    },
+    {
+      "image_id": "wm_leak_003",
+      "image_filename": "WM003-waterleakage3.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM003-waterleakage3.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "expected_category": "water_leakage",
+      "expected_possible_fault": "water_leakage",
+      "predicted_category": "water_leakage",
+      "matches_expected": true,
+      "false_positive_on_normal": false,
+      "mismatch_or_uncertainty": null,
+      "gemini_confidence": "medium",
+      "gemini_confidence_summary": "The image clearly shows water leakage pooling on the floor and running down the lower front panel near the drain filter access door, indicating a leak originating from the lower front section.",
+      "visible_observations": [
+        "Front-load washing machine sitting on tiled floor",
+        "Water droplets and moisture streaks running down the front lower panel",
+        "Puddle of water accumulated on the floor directly beneath the machine near the drain filter cover",
+        "Drain pump filter access door visible on the lower right of the front panel"
+      ],
+      "identified_components": [
+        "Front-load door assembly",
+        "Front cabinet panel",
+        "Drain pump filter access door",
+        "Leveling feet"
+      ],
+      "possible_visible_faults": [
+        "Water leakage originating from the lower front area",
+        "Water pooling on the floor in front of the unit"
+      ],
+      "status": "evaluated",
+      "error": null
+    }
+  ]
+}

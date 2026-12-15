@@ -1,0 +1,80 @@
+{
+  "manifest": "fixora_ai_washing_machine_reference_manifest",
+  "version": "1.0.0",
+  "appliance": "washing_machine",
+  "source_annotations": "backend/datasets/annotations/washing_machine_labels.json",
+  "total_reference_images": 6,
+  "categories": {
+    "water_leakage": 2,
+    "door_seal_damage": 2,
+    "normal_condition": 2
+  },
+  "references": [
+    {
+      "image_id": "wm_leak_005",
+      "image_filename": "WM005-Waterleakege5.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM005-Waterleakege5.png",
+      "category": "water_leakage",
+      "component": "lower_door_area_and_base_floor",
+      "visible_evidence": "Full front view of a silver front-load washing machine showing wet streaks and water droplets running down the lower front panel from beneath the closed door, with a large puddle of water spread across the tiled floor in front of the unit.",
+      "possible_fault": "water_leakage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_leak_004",
+      "image_filename": "WM004-Waterleakage4.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM004-Waterleakage4.png",
+      "category": "water_leakage",
+      "component": "rear_drain_hose_connection_and_floor",
+      "visible_evidence": "Rear-side lower view of a washing machine showing a corrugated grey drain hose attached to the rear outlet fitting, moisture on the lower hose curve, and a puddle of water pooled across the tiled floor beneath the hose and machine base.",
+      "possible_fault": "water_leakage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_dsd_001",
+      "image_filename": "WM001_DOOR_SEAL001.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM001_DOOR_SEAL001.png",
+      "category": "door_seal_damage",
+      "component": "rubber_door_gasket",
+      "visible_evidence": "Close-up of a front-load washing machine's lower grey rubber door boot gasket showing dry surface cracking, branched fissures, a jagged vertical split/gap near the inner rim, and dried residue along the inner groove.",
+      "possible_fault": "door_seal_damage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_dsd_002",
+      "image_filename": "WM002_DOOR_SEAL002.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM002_DOOR_SEAL002.png",
+      "category": "door_seal_damage",
+      "component": "rubber_door_gasket",
+      "visible_evidence": "Side-lower section of a front-load washing machine's grey rubber door gasket adjacent to the stainless steel drum, showing a large elongated tear/split along the outer fold and secondary surface cracking lower along the seal.",
+      "possible_fault": "door_seal_damage",
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_norm_003",
+      "image_filename": "WM002_Normalcondition02.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM002_Normalcondition02.png",
+      "category": "normal_condition",
+      "component": "front_load_exterior_cabinet_and_door",
+      "visible_evidence": "Full front view of a white front-load washing machine standing on a dry tiled floor with a closed circular door, intact cabinet, closed lower filter flap, and intact control panel; no visible leaks or external defects.",
+      "possible_fault": null,
+      "source": "AI-generated",
+      "technician_verified": false
+    },
+    {
+      "image_id": "wm_norm_002",
+      "image_filename": "WM001_Normalcondition01.png",
+      "image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM001_Normalcondition01.png",
+      "category": "normal_condition",
+      "component": "top_load_exterior_cabinet_and_lid",
+      "visible_evidence": "Full front view of a metallic grey top-load washing machine standing on a dry tiled floor with a closed dark glass top lid, intact rear control panel, and clean outer cabinet; no visible water leakage or physical damage.",
+      "possible_fault": null,
+      "source": "AI-generated",
+      "technician_verified": false
+    }
+  ]
+}

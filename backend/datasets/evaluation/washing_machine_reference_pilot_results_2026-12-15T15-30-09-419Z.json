@@ -1,0 +1,174 @@
+{
+  "experiment_name": "washing_machine_reference_context_pilot_3_images",
+  "evaluation_stage": "preliminary_pilot_only",
+  "disclaimer": "PRELIMINARY SYNTHETIC-DATA PILOT EXPERIMENT ONLY (3 target images): All dataset images come from the same AI-generated batch with technician_verified=false. Results do not represent real-world diagnostic accuracy.",
+  "evaluated_at": "2026-12-15T15:30:09.436Z",
+  "model_used": "gemini-3.5-flash-lite",
+  "reference_manifest_used": "backend/datasets/reference/washing_machine_reference.json",
+  "evaluation_manifest_used": "backend/datasets/evaluation/washing_machine_preliminary_evaluation.json",
+  "reference_image_ids": [
+    "wm_leak_005",
+    "wm_leak_004",
+    "wm_dsd_001",
+    "wm_dsd_002",
+    "wm_norm_003",
+    "wm_norm_002"
+  ],
+  "total_images_evaluated": 3,
+  "summary": {
+    "correct": 0,
+    "incorrect": 0,
+    "uncertain": 0,
+    "not_classifiable": 0,
+    "errors": 3,
+    "normal_false_positives": 0
+  },
+  "category_summary": {
+    "door_seal_damage": {
+      "total": 1,
+      "correct": 0,
+      "incorrect": 0,
+      "uncertain": 0,
+      "not_classifiable": 0,
+      "errors": 1
+    },
+    "water_leakage": {
+      "total": 1,
+      "correct": 0,
+      "incorrect": 0,
+      "uncertain": 0,
+      "not_classifiable": 0,
+      "errors": 1
+    },
+    "normal_condition": {
+      "total": 1,
+      "correct": 0,
+      "incorrect": 0,
+      "uncertain": 0,
+      "not_classifiable": 0,
+      "errors": 1,
+      "false_positives": 0
+    }
+  },
+  "baseline_comparison": {
+    "baseline_file": "backend/datasets/evaluation/washing_machine_preliminary_evaluation_results_2026-12-15T13-21-24-011Z.json",
+    "per_image_comparison": [
+      {
+        "image_id": "wm_dsd_003",
+        "image_filename": "WM003_DOOR_SEAL003.png",
+        "expected_category": "door_seal_damage",
+        "baseline_predicted": "door_seal_damage",
+        "pilot_predicted": "error",
+        "baseline_confidence": "high",
+        "pilot_confidence": null,
+        "confidence_changed": true
+      },
+      {
+        "image_id": "wm_leak_001",
+        "image_filename": "WM001_front_machine_water_nearby.png",
+        "expected_category": "water_leakage",
+        "baseline_predicted": "water_leakage",
+        "pilot_predicted": "error",
+        "baseline_confidence": "medium",
+        "pilot_confidence": null,
+        "confidence_changed": true
+      },
+      {
+        "image_id": "wm_norm_001",
+        "image_filename": "WM--5_Normalcondtion05.png",
+        "expected_category": "normal_condition",
+        "baseline_predicted": "normal_condition",
+        "pilot_predicted": "error",
+        "baseline_confidence": "low",
+        "pilot_confidence": null,
+        "confidence_changed": true
+      }
+    ]
+  },
+  "results": [
+    {
+      "target_image_id": "wm_dsd_003",
+      "target_image_filename": "WM003_DOOR_SEAL003.png",
+      "target_image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM003_DOOR_SEAL003.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "reference_image_ids": [
+        "wm_leak_005",
+        "wm_leak_004",
+        "wm_dsd_001",
+        "wm_dsd_002",
+        "wm_norm_003",
+        "wm_norm_002"
+      ],
+      "expected_category": "door_seal_damage",
+      "expected_possible_fault": "door_seal_damage",
+      "raw_gemini_response": null,
+      "classification": {
+        "predicted_category": "error",
+        "mapper_reason": null,
+        "matches_expected": false,
+        "false_positive_on_normal": false,
+        "mismatch_or_uncertainty": "Evaluation request failed: This operation was aborted"
+      },
+      "gemini_confidence": null,
+      "status": "error",
+      "error": "This operation was aborted"
+    },
+    {
+      "target_image_id": "wm_leak_001",
+      "target_image_filename": "WM001_front_machine_water_nearby.png",
+      "target_image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM001_front_machine_water_nearby.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "reference_image_ids": [
+        "wm_leak_005",
+        "wm_leak_004",
+        "wm_dsd_001",
+        "wm_dsd_002",
+        "wm_norm_003",
+        "wm_norm_002"
+      ],
+      "expected_category": "water_leakage",
+      "expected_possible_fault": "water_leakage",
+      "raw_gemini_response": null,
+      "classification": {
+        "predicted_category": "error",
+        "mapper_reason": null,
+        "matches_expected": false,
+        "false_positive_on_normal": false,
+        "mismatch_or_uncertainty": "Evaluation request failed: fetch failed"
+      },
+      "gemini_confidence": null,
+      "status": "error",
+      "error": "fetch failed"
+    },
+    {
+      "target_image_id": "wm_norm_001",
+      "target_image_filename": "WM--5_Normalcondtion05.png",
+      "target_image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM--5_Normalcondtion05.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "reference_image_ids": [
+        "wm_leak_005",
+        "wm_leak_004",
+        "wm_dsd_001",
+        "wm_dsd_002",
+        "wm_norm_003",
+        "wm_norm_002"
+      ],
+      "expected_category": "normal_condition",
+      "expected_possible_fault": null,
+      "raw_gemini_response": null,
+      "classification": {
+        "predicted_category": "error",
+        "mapper_reason": null,
+        "matches_expected": false,
+        "false_positive_on_normal": false,
+        "mismatch_or_uncertainty": "Evaluation request failed: fetch failed"
+      },
+      "gemini_confidence": null,
+      "status": "error",
+      "error": "fetch failed"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "FIXORA AI",
+    "slug": "fixora-ai",
+    "scheme": "fixoraai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ai.fixora.customer"
+    },
+    "android": {
+      "package": "ai.fixora.customer",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FIXORA AI needs photo library access so you can upload appliance images for fault diagnosis.",
+          "cameraPermission": "FIXORA AI needs camera access so you can capture appliance photos for fault diagnosis."
+        }
+      ]
+    ]
+  }
+}

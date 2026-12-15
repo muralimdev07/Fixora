@@ -1,0 +1,286 @@
+{
+  "experiment_name": "washing_machine_reference_context_pilot_3_images",
+  "evaluation_stage": "preliminary_pilot_only",
+  "disclaimer": "PRELIMINARY SYNTHETIC-DATA PILOT EXPERIMENT ONLY (3 target images): All dataset images come from the same AI-generated batch with technician_verified=false. Results do not represent real-world diagnostic accuracy.",
+  "evaluated_at": "2026-12-15T15:36:38.356Z",
+  "model_used": "gemini-3.5-flash-lite",
+  "reference_manifest_used": "backend/datasets/reference/washing_machine_reference.json",
+  "evaluation_manifest_used": "backend/datasets/evaluation/washing_machine_preliminary_evaluation.json",
+  "reference_image_ids": [
+    "wm_leak_005",
+    "wm_leak_004",
+    "wm_dsd_001",
+    "wm_dsd_002",
+    "wm_norm_003",
+    "wm_norm_002"
+  ],
+  "total_images_evaluated": 3,
+  "summary": {
+    "correct": 2,
+    "incorrect": 1,
+    "uncertain": 0,
+    "not_classifiable": 0,
+    "errors": 0,
+    "normal_false_positives": 1
+  },
+  "category_summary": {
+    "door_seal_damage": {
+      "total": 1,
+      "correct": 1,
+      "incorrect": 0,
+      "uncertain": 0,
+      "not_classifiable": 0,
+      "errors": 0
+    },
+    "water_leakage": {
+      "total": 1,
+      "correct": 1,
+      "incorrect": 0,
+      "uncertain": 0,
+      "not_classifiable": 0,
+      "errors": 0
+    },
+    "normal_condition": {
+      "total": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "uncertain": 0,
+      "not_classifiable": 0,
+      "errors": 0,
+      "false_positives": 1
+    }
+  },
+  "baseline_comparison": {
+    "baseline_file": "backend/datasets/evaluation/washing_machine_preliminary_evaluation_results_2026-12-15T13-21-24-011Z.json",
+    "per_image_comparison": [
+      {
+        "image_id": "wm_dsd_003",
+        "image_filename": "WM003_DOOR_SEAL003.png",
+        "expected_category": "door_seal_damage",
+        "baseline_predicted": "door_seal_damage",
+        "pilot_predicted": "door_seal_damage",
+        "baseline_confidence": "high",
+        "pilot_confidence": "high",
+        "confidence_changed": false
+      },
+      {
+        "image_id": "wm_leak_001",
+        "image_filename": "WM001_front_machine_water_nearby.png",
+        "expected_category": "water_leakage",
+        "baseline_predicted": "water_leakage",
+        "pilot_predicted": "water_leakage",
+        "baseline_confidence": "medium",
+        "pilot_confidence": "medium",
+        "confidence_changed": false
+      },
+      {
+        "image_id": "wm_norm_001",
+        "image_filename": "WM--5_Normalcondtion05.png",
+        "expected_category": "normal_condition",
+        "baseline_predicted": "normal_condition",
+        "pilot_predicted": "door_seal_damage",
+        "baseline_confidence": "low",
+        "pilot_confidence": "high",
+        "confidence_changed": true
+      }
+    ]
+  },
+  "results": [
+    {
+      "target_image_id": "wm_dsd_003",
+      "target_image_filename": "WM003_DOOR_SEAL003.png",
+      "target_image_path": "backend/datasets/Images/Washine_Machine/Images/door_seal_damage/WM003_DOOR_SEAL003.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "reference_image_ids": [
+        "wm_leak_005",
+        "wm_leak_004",
+        "wm_dsd_001",
+        "wm_dsd_002",
+        "wm_norm_003",
+        "wm_norm_002"
+      ],
+      "expected_category": "door_seal_damage",
+      "expected_possible_fault": "door_seal_damage",
+      "raw_gemini_response": {
+        "visibleObservations": [
+          "A human hand is holding and pulling back a section of the grey rubber door gasket.",
+          "A clear, jagged tear and opening is visible in the rubber material of the door seal.",
+          "The stainless steel washing drum is partially visible in the background."
+        ],
+        "identifiedComponents": [
+          "rubber_door_gasket",
+          "washing_machine_door_seal",
+          "stainless_steel_drum"
+        ],
+        "possibleVisibleFaults": [
+          "Torn, punctured, or significantly split rubber door gasket."
+        ],
+        "potentialCauses": [
+          "Possibility: Sharp objects (like keys or coins left in pockets) catching on the rubber seal during cycles.",
+          "Possibility: Natural aging, rubber degradation, or brittleness of the material over time."
+        ],
+        "recommendedChecks": [
+          "Inspect the entire perimeter of the rubber seal for additional cracks or splits.",
+          "Check for any sharp items left in pockets before loading laundry.",
+          "Consult a professional technician regarding the replacement of the damaged door gasket."
+        ],
+        "safetyWarnings": [
+          "Disconnecting mains power before performing any manual inspection or maintenance on the washing machine.",
+          "Ensuring hands are dry and avoiding touching electrical components near water."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "high",
+          "summary": "The target image clearly reveals a physical tear and split in the rubber door gasket being held open by a hand.",
+          "limitations": [
+            "Cannot determine internal mechanical conditions or hidden leaks from an external close-up photograph alone."
+          ]
+        }
+      },
+      "classification": {
+        "predicted_category": "door_seal_damage",
+        "mapper_reason": "Visible observations/faults identify rubber door seal or gasket damage.",
+        "matches_expected": true,
+        "false_positive_on_normal": false,
+        "mismatch_or_uncertainty": null
+      },
+      "gemini_confidence": "high",
+      "status": "evaluated",
+      "error": null
+    },
+    {
+      "target_image_id": "wm_leak_001",
+      "target_image_filename": "WM001_front_machine_water_nearby.png",
+      "target_image_path": "backend/datasets/Images/Washine_Machine/Images/water leakage/WM001_front_machine_water_nearby.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "reference_image_ids": [
+        "wm_leak_005",
+        "wm_leak_004",
+        "wm_dsd_001",
+        "wm_dsd_002",
+        "wm_norm_003",
+        "wm_norm_002"
+      ],
+      "expected_category": "water_leakage",
+      "expected_possible_fault": "water_leakage",
+      "raw_gemini_response": {
+        "visibleObservations": [
+          "Water droplets and moisture streaks are visible on the lower side panel and front corner of the washing machine.",
+          "A pool of water is present on the tiled floor directly beneath and in front of the machine base.",
+          "The leveling foot and lower housing corner are surrounded by standing water."
+        ],
+        "identifiedComponents": [
+          "lower side panel",
+          "front-load washing machine exterior cabinet",
+          "leveling foot",
+          "floor base area"
+        ],
+        "possibleVisibleFaults": [
+          "Possibility: Water leakage originating from the lower interior components or base area pooling onto the floor."
+        ],
+        "potentialCauses": [
+          "Possibility: Loose internal hose connections or a damaged drain pump filter cover.",
+          "Possibility: A crack or puncture in the internal tub or water circulation hoses.",
+          "Possibility: Overflow from the detergent dispenser running down the exterior housing."
+        ],
+        "recommendedChecks": [
+          "Check the drain filter access panel at the front/side to ensure it is tightly closed.",
+          "Inspect incoming water supply hoses and rear drain hose connections for secure fittings.",
+          "Examine the floor around the appliance while running a cycle to trace the source of the leak."
+        ],
+        "safetyWarnings": [
+          "Disconnecting mains power before inspecting or wiping down the wet area to avoid electrical shock.",
+          "Shutting off water supply valves if an active leak is observed.",
+          "Avoiding standing water near electrical outlets or power cords."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "medium",
+          "summary": "External visual inspection shows clear evidence of water leakage pooling on the floor around the base and lower side panel of the washing machine.",
+          "limitations": [
+            "Cannot determine internal mechanical or plumbing failures without opening the access panels.",
+            "Exact origin point of the leak inside the cabinet is not visible from this external angle."
+          ]
+        }
+      },
+      "classification": {
+        "predicted_category": "water_leakage",
+        "mapper_reason": "Visible observations/faults identify external water leakage, streaks, or floor pooling.",
+        "matches_expected": true,
+        "false_positive_on_normal": false,
+        "mismatch_or_uncertainty": null
+      },
+      "gemini_confidence": "medium",
+      "status": "evaluated",
+      "error": null
+    },
+    {
+      "target_image_id": "wm_norm_001",
+      "target_image_filename": "WM--5_Normalcondtion05.png",
+      "target_image_path": "backend/datasets/Images/Washine_Machine/Images/normal_condition/WM--5_Normalcondtion05.png",
+      "source": "AI-generated",
+      "technician_verified": false,
+      "reference_image_ids": [
+        "wm_leak_005",
+        "wm_leak_004",
+        "wm_dsd_001",
+        "wm_dsd_002",
+        "wm_norm_003",
+        "wm_norm_002"
+      ],
+      "expected_category": "normal_condition",
+      "expected_possible_fault": null,
+      "raw_gemini_response": {
+        "visibleObservations": [
+          "Front-load washing machine standing on a tiled floor.",
+          "The unit appears clean with no visible external water leaks, puddles, or damp streaks on the front panel.",
+          "The circular door and rubber seal are intact without visible cracks or tears in this exterior view.",
+          "Control panel, program dial, and digital display are fully visible and intact.",
+          "Lower service flap / filter cover is closed properly."
+        ],
+        "identifiedComponents": [
+          "front-load washing machine exterior cabinet",
+          "program selector dial",
+          "digital control panel display",
+          "door and rubber gasket seal",
+          "detergent dispenser drawer",
+          "lower service filter panel"
+        ],
+        "possibleVisibleFaults": [
+          "No visible external faults, leaks, or physical damages are apparent from this external photograph."
+        ],
+        "potentialCauses": [
+          "None applicable as no visible faults are present in this image."
+        ],
+        "recommendedChecks": [
+          "Verify that water supply hoses at the rear are securely attached and dry if any hidden moisture is suspected.",
+          "Check the interior of the drum and check inside the door seal folds for any debris or hidden wear.",
+          "Run a test cycle while monitoring the base and connections for any intermittent leakage not visible statically."
+        ],
+        "safetyWarnings": [
+          "Disconnecting mains power before inspecting or servicing any appliance parts.",
+          "Shutting off water supply valves when checking hoses or internal plumbing.",
+          "Avoiding standing water near electrical outlets or wet floors during any troubleshooting."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "high",
+          "summary": "The washing machine appears to be in a normal, clean condition externally with no visible water leaks, structural damages, or component failures apparent in the target image.",
+          "limitations": [
+            "Visual inspection is strictly limited to the external front view of the washing machine.",
+            "Internal components, rear hose connections, internal pump functions, and hidden structural or electrical faults cannot be verified from an external photograph alone."
+          ]
+        }
+      },
+      "classification": {
+        "predicted_category": "door_seal_damage",
+        "mapper_reason": "Visible observations/faults identify rubber door seal or gasket damage.",
+        "matches_expected": false,
+        "false_positive_on_normal": true,
+        "mismatch_or_uncertainty": "Expected \"normal_condition\", but mapped to \"door_seal_damage\": Visible observations/faults identify rubber door seal or gasket damage."
+      },
+      "gemini_confidence": "high",
+      "status": "evaluated",
+      "error": null
+    }
+  ]
+}
