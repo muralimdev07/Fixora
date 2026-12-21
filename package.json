@@ -2,7 +2,7 @@
   "name": "fixora-ai",
   "version": "1.0.0",
   "private": true,
-  "description": "FIXORA AI - AI-Powered Visual Fault Diagnosis & Repair Assistance for Appliances and Machinery (Phase 1)",
+  "description": "ResolveAI - Agentic AI Home Appliance Customer Support & Complaint Resolution Platform",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -14,6 +14,10 @@
     "dev:mobile": "npm run start --workspace=@fixora/mobile",
     "typecheck:mobile": "npm run typecheck --workspace=@fixora/mobile",
     "dev:backend": "npm run dev --prefix backend",
-    "start:backend": "npm run start --prefix backend"
+    "start:backend": "npm run start --prefix backend",
+    "dev:ai": "ai-service\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --app-dir ai-service --host 127.0.0.1 --port 8001 --reload",
+    "start:ai": "ai-service\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --app-dir ai-service --host 127.0.0.1 --port 8001",
+    "test:ai": "ai-service\\.venv\\Scripts\\python.exe -m pytest ai-service/tests -v",
+    "test:backend": "node --test backend/tests/auth.test.mjs backend/tests/diagnosis.test.mjs backend/tests/evaluateMapper.test.mjs backend/tests/resolveai.test.mjs"
   }
 }

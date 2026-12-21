@@ -6,6 +6,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BRAND, COLORS } from '@fixora/shared';
+import { ServerConnectionCard } from '@/components/ServerConnectionCard';
 import { useAuth } from '@/context/AuthContext';
 import type {
   CustomerRootStackParamList,
@@ -63,14 +64,14 @@ export function ProfileScreen({ navigation }: Props) {
 
         <View style={styles.card}>
           <Pressable
-            onPress={() => navigation.navigate('WashingMachineUpload')}
+            onPress={() => navigation.navigate('RaiseComplaint')}
             style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
           >
             <View style={styles.menuLeft}>
               <View style={[styles.menuIcon, { backgroundColor: COLORS.primaryLight }]}>
-                <Ionicons name="scan-outline" size={17} color={COLORS.primary} />
+                <Ionicons name="add-circle-outline" size={17} color={COLORS.primary} />
               </View>
-              <Text style={styles.menuTitle}>Washing Machine Inspection</Text>
+              <Text style={styles.menuTitle}>Raise a Complaint</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
           </Pressable>
@@ -83,9 +84,9 @@ export function ProfileScreen({ navigation }: Props) {
           >
             <View style={styles.menuLeft}>
               <View style={[styles.menuIcon, { backgroundColor: COLORS.cyanTint }]}>
-                <Ionicons name="time-outline" size={17} color={COLORS.cyan} />
+                <Ionicons name="ticket-outline" size={17} color={COLORS.cyan} />
               </View>
-              <Text style={styles.menuTitle}>Repair History</Text>
+              <Text style={styles.menuTitle}>My Complaint Tickets</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
           </Pressable>
@@ -93,14 +94,18 @@ export function ProfileScreen({ navigation }: Props) {
           <View style={styles.divider} />
 
           <Pressable
-            onPress={() => navigation.navigate('Shops')}
+            onPress={() =>
+              navigation.navigate('ApplianceInspection', {
+                applianceType: 'washing_machine',
+              })
+            }
             style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
           >
             <View style={styles.menuLeft}>
               <View style={[styles.menuIcon, { backgroundColor: COLORS.surfaceSubtle }]}>
-                <Ionicons name="location-outline" size={17} color={COLORS.slate} />
+                <Ionicons name="scan-outline" size={17} color={COLORS.slate} />
               </View>
-              <Text style={styles.menuTitle}>Nearby Repair Shops</Text>
+              <Text style={styles.menuTitle}>AI Image Analyzer (Secondary)</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
           </Pressable>
@@ -112,6 +117,8 @@ export function ProfileScreen({ navigation }: Props) {
             Need assistance? Reach us at {BRAND.supportEmail}.
           </Text>
         </View>
+
+        <ServerConnectionCard />
 
         <Pressable
           onPress={logout}

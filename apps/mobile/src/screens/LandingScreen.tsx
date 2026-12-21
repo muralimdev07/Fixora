@@ -1,13 +1,7 @@
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND, COLORS } from '@fixora/shared';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -29,12 +23,10 @@ export function LandingScreen({ navigation }: Props) {
       >
         <View style={styles.topRow}>
           <BrandLogo compact inverted />
-          <Pressable
-            style={styles.signInChip}
-            onPress={() => navigation.navigate('Login')}
-          >
-            <Text style={styles.signInChipText}>Sign In</Text>
-          </Pressable>
+          <View style={styles.platformBadge}>
+            <Ionicons name="shield-checkmark-outline" size={13} color={UI.midnightGlow} />
+            <Text style={styles.platformBadgeText}>Customer Support Platform</Text>
+          </View>
         </View>
 
         <View style={styles.centerHero}>
@@ -42,9 +34,26 @@ export function LandingScreen({ navigation }: Props) {
 
           <Text style={styles.welcomePrefix}>Welcome to</Text>
           <Text style={styles.brandHero}>{BRAND.name}</Text>
+          <Text style={styles.tagline}>Smart Support. Faster Resolution.</Text>
           <Text style={styles.welcomeBody}>
-            Inspect appliance issues visually, get clear safety-first guidance, and troubleshoot smarter.
+            Submit appliance queries and complaints, receive manual-backed AI troubleshooting,
+            track support tickets, and coordinate certified technician service.
           </Text>
+        </View>
+
+        <View style={styles.highlightsRow}>
+          <View style={styles.highlightChip}>
+            <Ionicons name="ticket-outline" size={14} color={UI.midnightGlow} />
+            <Text style={styles.highlightText}>Ticket Tracking</Text>
+          </View>
+          <View style={styles.highlightChip}>
+            <Ionicons name="sparkles-outline" size={14} color={UI.midnightGlow} />
+            <Text style={styles.highlightText}>AI Troubleshooting</Text>
+          </View>
+          <View style={styles.highlightChip}>
+            <Ionicons name="construct-outline" size={14} color={UI.midnightGlow} />
+            <Text style={styles.highlightText}>Pro Service</Text>
+          </View>
         </View>
 
         <View style={styles.actionsBlock}>
@@ -53,20 +62,10 @@ export function LandingScreen({ navigation }: Props) {
               styles.primaryPill,
               pressed && styles.buttonPressed,
             ]}
-            onPress={() => navigation.navigate('Register')}
+            onPress={() => navigation.navigate('ModeSelection')}
           >
             <Text style={styles.primaryPillText}>Get Started</Text>
             <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.secondaryPill,
-              pressed && styles.buttonPressed,
-            ]}
-            onPress={() => navigation.navigate('Login')}
-          >
-            <Text style={styles.secondaryPillText}>I Already Have an Account</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -82,59 +81,92 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 28,
+    paddingTop: 14,
+    paddingBottom: 32,
     justifyContent: 'space-between',
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  signInChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+  platformBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(148, 163, 184, 0.25)',
     backgroundColor: 'rgba(15, 23, 42, 0.85)',
   },
-  signInChipText: {
-    fontSize: 13,
+  platformBadgeText: {
+    fontSize: 11,
     fontWeight: '700',
-    color: '#E2E8F0',
+    color: '#CBD5E1',
   },
   centerHero: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 20,
+    paddingVertical: 16,
   },
   welcomePrefix: {
-    marginTop: 12,
-    fontSize: 20,
+    marginTop: 10,
+    fontSize: 18,
     fontWeight: '600',
-    color: '#E2E8F0',
+    color: '#CBD5E1',
     letterSpacing: -0.2,
   },
   brandHero: {
     marginTop: 4,
     fontSize: 36,
     fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 1,
+  },
+  tagline: {
+    marginTop: 6,
+    fontSize: 15,
+    fontWeight: '800',
     color: UI.midnightGlow,
-    letterSpacing: 1.2,
+    textAlign: 'center',
   },
   welcomeBody: {
     marginTop: 12,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 13.5,
+    lineHeight: 20,
     color: UI.midnightTextMuted,
     textAlign: 'center',
-    maxWidth: 310,
+    maxWidth: 320,
+  },
+  highlightsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 16,
+  },
+  highlightChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(30, 41, 59, 0.75)',
+    borderWidth: 1,
+    borderColor: UI.midnightBorder,
+  },
+  highlightText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#E2E8F0',
   },
   actionsBlock: {
-    gap: 12,
-    paddingTop: 12,
+    paddingTop: 8,
   },
   primaryPill: {
     height: 54,
@@ -154,20 +186,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: '#FFFFFF',
-  },
-  secondaryPill: {
-    height: 52,
-    borderRadius: 999,
-    backgroundColor: UI.midnightSurface,
-    borderWidth: 1,
-    borderColor: UI.midnightBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryPillText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#E2E8F0',
   },
   buttonPressed: {
     opacity: 0.88,

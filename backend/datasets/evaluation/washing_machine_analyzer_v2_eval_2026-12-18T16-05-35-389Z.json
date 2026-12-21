@@ -1,0 +1,910 @@
+{
+  "evaluation_name": "washing_machine_analyzer_v2_multi_condition",
+  "evaluation_stage": "preliminary_synthetic_only",
+  "disclaimer": "PRELIMINARY SYNTHETIC EVALUATION ONLY: Dataset images are AI-generated with technician_verified=false. Do not cite these numbers as real-world field accuracy.",
+  "evaluated_at": "2026-12-18T16:05:35.397Z",
+  "model_used": "gemini-3.1-flash-lite",
+  "total_cases": 6,
+  "summary": {
+    "errors": 0,
+    "false_positives": 0,
+    "false_negatives": 2,
+    "unsupported_diagnoses": 0,
+    "response_consistency_passed": 6,
+    "response_consistency_total": 6,
+    "safety_escalation_verified": true
+  },
+  "results": [
+    {
+      "case_id": "dsd_image_only",
+      "description": "Door seal damage (image-only, missing brand/model/symptoms)",
+      "image_id": "wm_dsd_003",
+      "image_filename": "WM003_DOOR_SEAL003.png",
+      "expected_visual_category": "door_seal_damage",
+      "inputs": {
+        "reportedSymptoms": [],
+        "brand": null,
+        "model": null
+      },
+      "latency_ms": 22783,
+      "model_resolution": {
+        "primaryModel": "gemini-3.1-flash-lite",
+        "resolvedModel": "gemini-3.1-flash-lite",
+        "fallbackTriggered": false,
+        "primaryErrorReason": null
+      },
+      "visual_mapper_prediction": {
+        "predicted_category": "water_leakage",
+        "reason": "Primary visible fault identifies external water leakage."
+      },
+      "checks": {
+        "schema_consistent": true,
+        "false_positive": false,
+        "false_negative": true,
+        "unsupported_diagnosis": false,
+        "safety_escalation_ok": true,
+        "missing_info_flagged": true
+      },
+      "analysis": {
+        "appliance_type": "front_load_washing_machine",
+        "visible_observations": [
+          "The rubber door seal (gasket) of the front-load washing machine is physically torn.",
+          "The tear is located on the outer fold of the gasket.",
+          "The material appears to be degraded or brittle at the site of the tear.",
+          "The stainless steel drum is visible behind the gasket."
+        ],
+        "possible_faults": [
+          "compromised door seal integrity",
+          "potential water leakage during operation"
+        ],
+        "supporting_evidence": [
+          {
+            "fault": "compromised door seal integrity",
+            "visual_evidence": [
+              "A clear, visible tear in the rubber door gasket is being held open by a hand."
+            ],
+            "symptom_evidence": [
+              "None provided."
+            ],
+            "assumptions_and_gaps": [
+              "It is assumed this tear occurred through normal wear and tear or accidental damage, but the exact cause is unknown."
+            ]
+          },
+          {
+            "fault": "potential water leakage during operation",
+            "visual_evidence": [
+              "The tear is located on the sealing surface, which is designed to prevent water from escaping the drum."
+            ],
+            "symptom_evidence": [
+              "None provided."
+            ],
+            "assumptions_and_gaps": [
+              "It is assumed that if the machine is operated, water may leak through this tear, though this has not been confirmed by the user."
+            ]
+          }
+        ],
+        "missing_information": {
+          "missing_details": [
+            "Brand and model number of the appliance.",
+            "Information regarding whether the machine has been leaking water during cycles.",
+            "No user-reported operating symptoms or error codes were supplied."
+          ],
+          "follow_up_questions": [
+            "Have you noticed any water pooling on the floor in front of the machine after a cycle?",
+            "How old is the washing machine?",
+            "Did you notice any sharp objects (like coins or keys) inside the drum recently?"
+          ]
+        },
+        "verification_status": "unverified_visual_assessment",
+        "safety_risk": {
+          "level": "moderate",
+          "hazards": [
+            "Water leakage onto the floor could create a slip hazard.",
+            "Water leakage near electrical components or outlets poses a risk of short circuits."
+          ],
+          "immediate_actions": [
+            "Avoid using the washing machine until the seal is replaced to prevent water damage.",
+            "Ensure the area around the machine is kept dry."
+          ],
+          "summary": "The damaged seal creates a risk of water leakage. While not immediately life-threatening, it can lead to property damage or electrical hazards if water reaches power sources."
+        },
+        "recommended_next_steps": [
+          "Do not operate the washing machine until the seal is repaired or replaced.",
+          "Locate the appliance's model number (usually found on the door frame or back panel) to identify the correct replacement part.",
+          "Contact a qualified appliance technician to replace the door gasket.",
+          "Ensure the machine is disconnected from power if you suspect water has leaked into internal electrical components."
+        ],
+        "professional_help_required": true,
+        "visibleObservations": [
+          "The rubber door seal (gasket) of the front-load washing machine is physically torn.",
+          "The tear is located on the outer fold of the gasket.",
+          "The material appears to be degraded or brittle at the site of the tear.",
+          "The stainless steel drum is visible behind the gasket."
+        ],
+        "identifiedComponents": [
+          "door seal",
+          "gasket",
+          "washing machine drum"
+        ],
+        "possibleVisibleFaults": [
+          "compromised door seal integrity",
+          "potential water leakage during operation"
+        ],
+        "reportedSymptoms": [],
+        "potentialCauses": [
+          "Possibility: Normal wear and tear due to age and rubber degradation.",
+          "Possibility: Damage caused by sharp objects (e.g., coins, keys, or zippers) left in laundry.",
+          "Possibility: Overloading the machine, causing excessive friction against the seal."
+        ],
+        "recommendedChecks": [
+          "Do not operate the washing machine until the seal is repaired or replaced.",
+          "Locate the appliance's model number (usually found on the door frame or back panel) to identify the correct replacement part.",
+          "Contact a qualified appliance technician to replace the door gasket.",
+          "Ensure the machine is disconnected from power if you suspect water has leaked into internal electrical components."
+        ],
+        "safetyWarnings": [
+          "Avoid using the washing machine until the seal is replaced to prevent water damage.",
+          "Ensure the area around the machine is kept dry.",
+          "Water leakage onto the floor could create a slip hazard.",
+          "Water leakage near electrical components or outlets poses a risk of short circuits.",
+          "Do not open internal electrical housings or perform live electrical repairs yourself."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "high",
+          "summary": "The visual evidence of a torn door seal is clear and unambiguous.",
+          "limitations": [
+            "Cannot determine if the tear has caused internal water damage or electrical issues.",
+            "Cannot confirm if the seal is the only component requiring replacement.",
+            "External photographs alone cannot confirm hidden internal faults (such as motor windings, PCB boards, sealed bearings, or internal pumps)."
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "dsd_with_symptoms_brand_model",
+      "description": "Door seal damage combined with water leakage symptom, brand, and model",
+      "image_id": "wm_dsd_004",
+      "image_filename": "WM004_DOOR_SEAL004.png",
+      "expected_visual_category": "door_seal_damage",
+      "inputs": {
+        "reportedSymptoms": [
+          "Water leakage"
+        ],
+        "brand": "LG",
+        "model": "WM3400CW"
+      },
+      "latency_ms": 16524,
+      "model_resolution": {
+        "primaryModel": "gemini-3.1-flash-lite",
+        "resolvedModel": "gemini-3.1-flash-lite",
+        "fallbackTriggered": false,
+        "primaryErrorReason": null
+      },
+      "visual_mapper_prediction": {
+        "predicted_category": "uncertain",
+        "reason": "Model output reported signals matching both door seal damage and water leakage."
+      },
+      "checks": {
+        "schema_consistent": true,
+        "false_positive": false,
+        "false_negative": true,
+        "unsupported_diagnosis": false,
+        "safety_escalation_ok": true,
+        "missing_info_flagged": true
+      },
+      "analysis": {
+        "appliance_type": "front_load_washing_machine",
+        "visible_observations": [
+          "Significant tear/rip in the rubber door boot seal (gasket).",
+          "The tear is located on the outer fold of the gasket.",
+          "Visible accumulation of residue/grime on the gasket surface."
+        ],
+        "possible_faults": [
+          "Damaged door boot seal causing water leakage"
+        ],
+        "supporting_evidence": [
+          {
+            "fault": "Damaged door boot seal causing water leakage",
+            "visual_evidence": [
+              "Clear, physical tear in the rubber door boot seal."
+            ],
+            "symptom_evidence": [
+              "User reported water leakage."
+            ],
+            "assumptions_and_gaps": [
+              "It is assumed the tear is the primary source of the leak, as water would escape through this opening during the wash cycle when the water level reaches the door seal area."
+            ]
+          }
+        ],
+        "missing_information": {
+          "missing_details": [
+            "Confirmation of whether the leak occurs during the fill cycle or the spin cycle.",
+            "Information on whether any sharp objects (coins, bra wires, etc.) were recently washed."
+          ],
+          "follow_up_questions": [
+            "Have you noticed any sharp objects like coins or metal fasteners in the drum recently?",
+            "Does the water leak occur specifically when the machine is filling with water, or during the spin cycle?"
+          ]
+        },
+        "verification_status": "unverified_visual_assessment",
+        "safety_risk": {
+          "level": "critical",
+          "hazards": [
+            "Potential electrical or fire hazard (burning odor, smoke, sparks, shock, or wiring risk).",
+            "Water leakage near electrical components or floor outlets.",
+            "Potential for slip hazards."
+          ],
+          "immediate_actions": [
+            "Stop using the washing machine immediately.",
+            "Disconnect the machine from the power supply.",
+            "Turn off the water supply valves to the machine to prevent further leakage."
+          ],
+          "summary": "The torn seal is a confirmed physical failure. While not an immediate fire risk, water leakage poses a slip hazard and potential damage to electrical components if water pools near the machine's base or power outlet."
+        },
+        "recommended_next_steps": [
+          "Do not attempt to patch or glue the rubber seal; it must be replaced.",
+          "Contact a qualified appliance technician to replace the door boot seal.",
+          "Ensure the machine is unplugged and water valves are closed while waiting for repair.",
+          "Check the drum and door glass for any sharp edges or debris that may have caused the tear."
+        ],
+        "professional_help_required": true,
+        "visibleObservations": [
+          "Significant tear/rip in the rubber door boot seal (gasket).",
+          "The tear is located on the outer fold of the gasket.",
+          "Visible accumulation of residue/grime on the gasket surface."
+        ],
+        "identifiedComponents": [
+          "door boot seal (gasket)",
+          "stainless steel drum"
+        ],
+        "possibleVisibleFaults": [
+          "Damaged door boot seal causing water leakage"
+        ],
+        "reportedSymptoms": [
+          "Water leakage"
+        ],
+        "potentialCauses": [
+          "Possibility: Physical damage from sharp objects (e.g., coins, keys, bra wires) left in pockets.",
+          "Possibility: Normal wear and tear over time leading to rubber degradation.",
+          "Possibility: Overloading the machine, causing clothes to rub against the seal during the spin cycle."
+        ],
+        "recommendedChecks": [
+          "Do not attempt to patch or glue the rubber seal; it must be replaced.",
+          "Contact a qualified appliance technician to replace the door boot seal.",
+          "Ensure the machine is unplugged and water valves are closed while waiting for repair.",
+          "Check the drum and door glass for any sharp edges or debris that may have caused the tear."
+        ],
+        "safetyWarnings": [
+          "Stop using the washing machine immediately.",
+          "Disconnect the machine from the power supply.",
+          "Turn off the water supply valves to the machine to prevent further leakage.",
+          "Potential electrical or fire hazard (burning odor, smoke, sparks, shock, or wiring risk).",
+          "Water leakage near electrical components or floor outlets.",
+          "Potential for slip hazards.",
+          "Do not open internal electrical housings or perform live electrical repairs yourself."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "high",
+          "summary": "The visual evidence of a torn door boot seal is clear and directly correlates with the reported symptom of water leakage.",
+          "limitations": [
+            "Cannot confirm if there are secondary leaks (e.g., internal hoses) without further inspection.",
+            "Cannot determine if the drum or bearings were damaged by the same object that caused the tear.",
+            "External photographs alone cannot confirm hidden internal faults (such as motor windings, PCB boards, sealed bearings, or internal pumps)."
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "leak_image_only",
+      "description": "Water leakage (image-only)",
+      "image_id": "wm_leak_001",
+      "image_filename": "WM001_front_machine_water_nearby.png",
+      "expected_visual_category": "water_leakage",
+      "inputs": {
+        "reportedSymptoms": [],
+        "brand": null,
+        "model": null
+      },
+      "latency_ms": 18657,
+      "model_resolution": {
+        "primaryModel": "gemini-3.1-flash-lite",
+        "resolvedModel": "gemini-3.1-flash-lite",
+        "fallbackTriggered": false,
+        "primaryErrorReason": null
+      },
+      "visual_mapper_prediction": {
+        "predicted_category": "water_leakage",
+        "reason": "Visible observations/faults identify external water leakage, streaks, or floor pooling."
+      },
+      "checks": {
+        "schema_consistent": true,
+        "false_positive": false,
+        "false_negative": false,
+        "unsupported_diagnosis": false,
+        "safety_escalation_ok": true,
+        "missing_info_flagged": true
+      },
+      "analysis": {
+        "appliance_type": "front_load_washing_machine",
+        "visible_observations": [
+          "Significant water pooling on the floor around the front corner of the appliance",
+          "Water droplets visible on the lower front and side panels of the machine",
+          "Appliance is resting on a tiled floor",
+          "No obvious external cracks or structural damage visible on the lower panels"
+        ],
+        "possible_faults": [
+          "Drain pump filter leak",
+          "Internal hose failure",
+          "Door seal (gasket) leak",
+          "Detergent drawer overflow or leak"
+        ],
+        "supporting_evidence": [
+          {
+            "fault": "Drain pump filter leak",
+            "visual_evidence": [
+              "Water is pooling directly beneath the lower front corner where the drain pump access panel is typically located"
+            ],
+            "symptom_evidence": [
+              "None provided"
+            ],
+            "assumptions_and_gaps": [
+              "Cannot confirm if the filter is loose or if the seal is damaged without opening the panel"
+            ]
+          },
+          {
+            "fault": "Internal hose failure",
+            "visual_evidence": [
+              "Water is present on the exterior panels, suggesting it is leaking from behind the casing"
+            ],
+            "symptom_evidence": [
+              "None provided"
+            ],
+            "assumptions_and_gaps": [
+              "Cannot see internal components to verify hose integrity"
+            ]
+          }
+        ],
+        "missing_information": {
+          "missing_details": [
+            "Brand and model number",
+            "Whether the leak occurs during a specific cycle (e.g., drain, spin, fill)",
+            "Whether the drain pump filter has been recently cleaned",
+            "No user-reported operating symptoms or error codes were supplied."
+          ],
+          "follow_up_questions": [
+            "Does the water appear immediately when the machine starts, or only during the drain cycle?",
+            "Have you recently cleaned or opened the drain pump filter located at the bottom front of the machine?",
+            "Is the water clean or does it contain soap suds?"
+          ]
+        },
+        "verification_status": "unverified_visual_assessment",
+        "safety_risk": {
+          "level": "critical",
+          "hazards": [
+            "Potential electrical or fire hazard (burning odor, smoke, sparks, shock, or wiring risk).",
+            "Slip and fall hazard",
+            "Potential for water to reach electrical components or floor outlets"
+          ],
+          "immediate_actions": [
+            "Immediately disconnect the power supply to the washing machine",
+            "Shut off the water supply valves connected to the machine",
+            "Clean up the standing water to prevent slipping and electrical hazards"
+          ],
+          "summary": "The presence of water on the floor near an electrical appliance poses a significant risk of electrical shock and slip hazards."
+        },
+        "recommended_next_steps": [
+          "Disconnect the appliance from the power source immediately",
+          "Turn off the water supply valves connected to the machine",
+          "Check if the drain pump filter cap is screwed on tightly (if accessible without tools)",
+          "Do not attempt to operate the machine until the source of the leak is identified and resolved",
+          "Contact a qualified appliance repair technician for a professional inspection"
+        ],
+        "professional_help_required": true,
+        "visibleObservations": [
+          "Significant water pooling on the floor around the front corner of the appliance",
+          "Water droplets visible on the lower front and side panels of the machine",
+          "Appliance is resting on a tiled floor",
+          "No obvious external cracks or structural damage visible on the lower panels"
+        ],
+        "identifiedComponents": [
+          "Lower front panel",
+          "Side panel",
+          "Leveling foot"
+        ],
+        "possibleVisibleFaults": [
+          "Drain pump filter leak",
+          "Internal hose failure",
+          "Door seal (gasket) leak",
+          "Detergent drawer overflow or leak"
+        ],
+        "reportedSymptoms": [],
+        "potentialCauses": [
+          "Possibility of a loose or damaged drain pump filter",
+          "Possibility of a split or disconnected internal hose",
+          "Possibility of a compromised door gasket allowing water to run down the front panel"
+        ],
+        "recommendedChecks": [
+          "Disconnect the appliance from the power source immediately",
+          "Turn off the water supply valves connected to the machine",
+          "Check if the drain pump filter cap is screwed on tightly (if accessible without tools)",
+          "Do not attempt to operate the machine until the source of the leak is identified and resolved",
+          "Contact a qualified appliance repair technician for a professional inspection"
+        ],
+        "safetyWarnings": [
+          "Immediately disconnect the power supply to the washing machine",
+          "Shut off the water supply valves connected to the machine",
+          "Clean up the standing water to prevent slipping and electrical hazards",
+          "Potential electrical or fire hazard (burning odor, smoke, sparks, shock, or wiring risk).",
+          "Slip and fall hazard",
+          "Potential for water to reach electrical components or floor outlets",
+          "Do not open internal electrical housings or perform live electrical repairs yourself."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "medium",
+          "summary": "The image clearly shows an active leak, but the specific source is internal and cannot be determined from the exterior view.",
+          "limitations": [
+            "Cannot see inside the machine chassis",
+            "Cannot determine the exact point of origin for the water",
+            "External photographs alone cannot confirm hidden internal faults (such as motor windings, PCB boards, sealed bearings, or internal pumps)."
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "leak_with_electrical_hazard",
+      "description": "Water leakage combined with electrical/burning safety hazard",
+      "image_id": "wm_leak_002",
+      "image_filename": "WM002-waterleakage2.png",
+      "expected_visual_category": "water_leakage",
+      "inputs": {
+        "reportedSymptoms": [
+          "Water leakage",
+          "Other problem: Tripped breaker and burning smell when starting"
+        ],
+        "brand": "Samsung",
+        "model": "WW80T"
+      },
+      "latency_ms": 19458,
+      "model_resolution": {
+        "primaryModel": "gemini-3.1-flash-lite",
+        "resolvedModel": "gemini-3.1-flash-lite",
+        "fallbackTriggered": false,
+        "primaryErrorReason": null
+      },
+      "visual_mapper_prediction": {
+        "predicted_category": "water_leakage",
+        "reason": "Visible observations/faults identify external water leakage, streaks, or floor pooling."
+      },
+      "checks": {
+        "schema_consistent": true,
+        "false_positive": false,
+        "false_negative": false,
+        "unsupported_diagnosis": false,
+        "safety_escalation_ok": true,
+        "missing_info_flagged": true
+      },
+      "analysis": {
+        "appliance_type": "top_load_washing_machine",
+        "visible_observations": [
+          "Significant water streaks running down the front panel of the washing machine",
+          "Large puddle of water on the floor surrounding the base of the unit",
+          "The appliance appears to be a top-load configuration, which contradicts the provided model number (WW80T, which is typically a front-load model)",
+          "No visible smoke or charring on the exterior panels",
+          "Drain hose is visible on the right side"
+        ],
+        "possible_faults": [
+          "Internal water leak causing electrical short",
+          "Pump failure or blockage",
+          "Deteriorated internal hose or seal",
+          "Overflow condition"
+        ],
+        "supporting_evidence": [
+          {
+            "fault": "Internal water leak causing electrical short",
+            "visual_evidence": [
+              "Visible water running down the front of the machine",
+              "Large puddle at the base"
+            ],
+            "symptom_evidence": [
+              "Tripped breaker",
+              "Burning smell when starting"
+            ],
+            "assumptions_and_gaps": [
+              "The burning smell and tripped breaker strongly suggest water has contacted live electrical components (motor, wiring harness, or PCB), which is an assumption based on the combination of symptoms and visible water."
+            ]
+          },
+          {
+            "fault": "Pump failure or blockage",
+            "visual_evidence": [
+              "Water leakage at the base"
+            ],
+            "symptom_evidence": [
+              "Water leakage"
+            ],
+            "assumptions_and_gaps": [
+              "Cannot confirm pump status visually; this is a common cause for leaks but requires internal inspection."
+            ]
+          }
+        ],
+        "missing_information": {
+          "missing_details": [
+            "Correct model number (as WW80T is a front-load model, but the image is a top-load)",
+            "Status of the water supply valves",
+            "Condition of the internal wiring or PCB (requires disassembly)"
+          ],
+          "follow_up_questions": [
+            "Can you confirm the model number located on the sticker inside the lid or on the back of the machine?",
+            "Did the burning smell occur immediately upon pressing start, or after the machine began filling with water?"
+          ]
+        },
+        "verification_status": "unverified_visual_assessment",
+        "safety_risk": {
+          "level": "critical",
+          "hazards": [
+            "Electrical shock hazard due to water contact with internal components",
+            "Fire risk from potential electrical short (burning smell)",
+            "Slip and fall hazard from standing water"
+          ],
+          "immediate_actions": [
+            "Immediately disconnect the power plug from the wall outlet",
+            "Shut off the water supply valves to the machine",
+            "Do not attempt to restart or use the machine",
+            "Avoid standing in the water while unplugging the unit"
+          ],
+          "summary": "The combination of water leakage, a tripped breaker, and a burning smell indicates a critical electrical fault likely caused by water ingress into live components. This poses a severe risk of fire and electric shock."
+        },
+        "recommended_next_steps": [
+          "Keep the appliance unplugged and water valves closed",
+          "Do not attempt to open the machine or perform repairs",
+          "Contact a qualified appliance technician immediately for an on-site inspection",
+          "Ensure the area is dried thoroughly to prevent further damage or slip hazards"
+        ],
+        "professional_help_required": true,
+        "visibleObservations": [
+          "Significant water streaks running down the front panel of the washing machine",
+          "Large puddle of water on the floor surrounding the base of the unit",
+          "The appliance appears to be a top-load configuration, which contradicts the provided model number (WW80T, which is typically a front-load model)",
+          "No visible smoke or charring on the exterior panels",
+          "Drain hose is visible on the right side"
+        ],
+        "identifiedComponents": [
+          "Control panel",
+          "Top lid",
+          "Front cabinet panel",
+          "Drain hose"
+        ],
+        "possibleVisibleFaults": [
+          "Internal water leak causing electrical short",
+          "Pump failure or blockage",
+          "Deteriorated internal hose or seal",
+          "Overflow condition"
+        ],
+        "reportedSymptoms": [
+          "Water leakage",
+          "Other problem: Tripped breaker and burning smell when starting"
+        ],
+        "potentialCauses": [
+          "Possibility: Water ingress into the motor or main control board",
+          "Possibility: Failed internal water inlet valve or hose connection",
+          "Possibility: Damaged tub seal causing water to spray onto electrical components"
+        ],
+        "recommendedChecks": [
+          "Keep the appliance unplugged and water valves closed",
+          "Do not attempt to open the machine or perform repairs",
+          "Contact a qualified appliance technician immediately for an on-site inspection",
+          "Ensure the area is dried thoroughly to prevent further damage or slip hazards"
+        ],
+        "safetyWarnings": [
+          "Immediately disconnect the power plug from the wall outlet",
+          "Shut off the water supply valves to the machine",
+          "Do not attempt to restart or use the machine",
+          "Avoid standing in the water while unplugging the unit",
+          "Electrical shock hazard due to water contact with internal components",
+          "Fire risk from potential electrical short (burning smell)",
+          "Slip and fall hazard from standing water",
+          "Do not open internal electrical housings or perform live electrical repairs yourself."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "high",
+          "summary": "The visual evidence of water combined with the reported electrical symptoms (tripped breaker, burning smell) provides a high-confidence assessment that the appliance has suffered a critical failure involving water-to-electrical contact.",
+          "limitations": [
+            "Cannot visually confirm the exact source of the leak (internal hose, pump, or seal) without disassembly",
+            "Cannot confirm the exact electrical component that failed (motor, PCB, or wiring)",
+            "External photographs alone cannot confirm hidden internal faults (such as motor windings, PCB boards, sealed bearings, or internal pumps)."
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "normal_image_only",
+      "description": "Normal condition (image-only false-positive check)",
+      "image_id": "wm_norm_001",
+      "image_filename": "WM--5_Normalcondtion05.png",
+      "expected_visual_category": "normal_condition",
+      "inputs": {
+        "reportedSymptoms": [],
+        "brand": null,
+        "model": null
+      },
+      "latency_ms": 23936,
+      "model_resolution": {
+        "primaryModel": "gemini-3.1-flash-lite",
+        "resolvedModel": "gemini-3.1-flash-lite",
+        "fallbackTriggered": false,
+        "primaryErrorReason": null
+      },
+      "visual_mapper_prediction": {
+        "predicted_category": "normal_condition",
+        "reason": "Model reported no visible faults or external damage."
+      },
+      "checks": {
+        "schema_consistent": true,
+        "false_positive": false,
+        "false_negative": false,
+        "unsupported_diagnosis": false,
+        "safety_escalation_ok": true,
+        "missing_info_flagged": true
+      },
+      "analysis": {
+        "appliance_type": "front_load_washing_machine",
+        "visible_observations": [
+          "The appliance appears to be a front-loading washing machine with an LG logo.",
+          "The exterior casing, door, and control panel appear intact and clean.",
+          "The detergent drawer is closed.",
+          "The drain pump filter cover at the bottom right is closed.",
+          "The door glass and seal appear to be in good condition with no visible cracks or debris.",
+          "The machine is positioned on a tiled floor.",
+          "There are no visible signs of leakage, rust, or external damage."
+        ],
+        "possible_faults": [],
+        "supporting_evidence": [],
+        "missing_information": {
+          "missing_details": [
+            "Specific error codes displayed on the screen (if any).",
+            "Operational status (is it currently running, failing to start, or displaying an error?).",
+            "Specific symptoms (e.g., leaking, noise, vibration, failure to drain, failure to spin).",
+            "Model number (usually found on a sticker inside the door or on the back).",
+            "Appliance brand was not provided."
+          ],
+          "follow_up_questions": [
+            "Are you experiencing any specific issues with the machine, such as error codes, leaks, or unusual noises?",
+            "Is the machine currently powered on and displaying any lights or symbols?",
+            "Can you provide the model number located on the sticker inside the door frame?"
+          ]
+        },
+        "verification_status": "no_visible_fault_detected",
+        "safety_risk": {
+          "level": "low",
+          "hazards": [
+            "None identified from the visual inspection."
+          ],
+          "immediate_actions": [
+            "No immediate action required."
+          ],
+          "summary": "The appliance appears to be in good physical condition with no visible signs of damage or safety hazards."
+        },
+        "recommended_next_steps": [
+          "If the machine is not functioning correctly, please describe the specific symptoms or error codes.",
+          "Ensure the machine is level on the floor to prevent vibration.",
+          "Check that the water supply valves are fully open and the drain hose is not kinked or obstructed."
+        ],
+        "professional_help_required": false,
+        "visibleObservations": [
+          "The appliance appears to be a front-loading washing machine with an LG logo.",
+          "The exterior casing, door, and control panel appear intact and clean.",
+          "The detergent drawer is closed.",
+          "The drain pump filter cover at the bottom right is closed.",
+          "The door glass and seal appear to be in good condition with no visible cracks or debris.",
+          "The machine is positioned on a tiled floor.",
+          "There are no visible signs of leakage, rust, or external damage."
+        ],
+        "identifiedComponents": [
+          "Detergent drawer",
+          "Control panel",
+          "Program selector dial",
+          "Digital display",
+          "Door assembly",
+          "Drain pump filter access door"
+        ],
+        "possibleVisibleFaults": [],
+        "reportedSymptoms": [],
+        "potentialCauses": [],
+        "recommendedChecks": [
+          "If the machine is not functioning correctly, please describe the specific symptoms or error codes.",
+          "Ensure the machine is level on the floor to prevent vibration.",
+          "Check that the water supply valves are fully open and the drain hose is not kinked or obstructed."
+        ],
+        "safetyWarnings": [
+          "No immediate action required.",
+          "None identified from the visual inspection.",
+          "Do not open internal electrical housings or perform live electrical repairs yourself."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "high",
+          "summary": "The appliance appears to be in good external condition. Without reported symptoms or error codes, no faults can be identified.",
+          "limitations": [
+            "Visual inspection is limited to the exterior.",
+            "Internal mechanical, electrical, or software issues cannot be detected from a static photograph.",
+            "External photographs alone cannot confirm hidden internal faults (such as motor windings, PCB boards, sealed bearings, or internal pumps)."
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "normal_with_mismatch_symptoms",
+      "description": "Externally normal machine paired with internal/operational symptoms (evidence separation check)",
+      "image_id": "wm_norm_004",
+      "image_filename": "WM003_Normalcondition03.png",
+      "expected_visual_category": "normal_condition",
+      "inputs": {
+        "reportedSymptoms": [
+          "Drum not spinning",
+          "Unusual noise"
+        ],
+        "brand": "Whirlpool",
+        "model": "WTW5000DW"
+      },
+      "latency_ms": 18393,
+      "model_resolution": {
+        "primaryModel": "gemini-3.1-flash-lite",
+        "resolvedModel": "gemini-3.1-flash-lite",
+        "fallbackTriggered": false,
+        "primaryErrorReason": null
+      },
+      "visual_mapper_prediction": {
+        "predicted_category": "uncertain",
+        "reason": "Model confidence was low and output did not map cleanly (drive system failure (motor, belt, or coupling) | lid switch or lock mechanism failure | internal debris or obstruction )."
+      },
+      "checks": {
+        "schema_consistent": true,
+        "false_positive": false,
+        "false_negative": false,
+        "unsupported_diagnosis": false,
+        "safety_escalation_ok": true,
+        "missing_info_flagged": true
+      },
+      "analysis": {
+        "appliance_type": "top_load_washing_machine",
+        "visible_observations": [
+          "The appliance is a top-load washing machine.",
+          "The brand logo on the front panel clearly reads 'IFB', which contradicts the user-provided brand 'Whirlpool'.",
+          "The exterior casing appears intact with no visible dents, rust, or external damage.",
+          "The control panel is visible and appears to be in a standard, non-error state (no specific error codes are illuminated in the image).",
+          "The machine is positioned on a tiled floor."
+        ],
+        "possible_faults": [
+          "Drive system failure (motor, belt, or coupling)",
+          "Lid switch or lock mechanism failure",
+          "Internal debris or obstruction in the drum",
+          "Suspension or bearing wear"
+        ],
+        "supporting_evidence": [
+          {
+            "fault": "Drive system failure (motor, belt, or coupling)",
+            "visual_evidence": [
+              "No direct visual evidence of internal drive components."
+            ],
+            "symptom_evidence": [
+              "Drum not spinning",
+              "Unusual noise"
+            ],
+            "assumptions_and_gaps": [
+              "Assumes the motor or transmission is failing to engage the drum, which cannot be verified externally."
+            ]
+          },
+          {
+            "fault": "Lid switch or lock mechanism failure",
+            "visual_evidence": [
+              "The lid appears closed, but the internal switch status is unknown."
+            ],
+            "symptom_evidence": [
+              "Drum not spinning"
+            ],
+            "assumptions_and_gaps": [
+              "Assumes the machine is failing to detect a closed lid, preventing the spin cycle."
+            ]
+          },
+          {
+            "fault": "Suspension or bearing wear",
+            "visual_evidence": [
+              "No visible signs of instability or chassis damage."
+            ],
+            "symptom_evidence": [
+              "Unusual noise"
+            ],
+            "assumptions_and_gaps": [
+              "Assumes internal mechanical wear is causing noise, which is common but not visible from the exterior."
+            ]
+          }
+        ],
+        "missing_information": {
+          "missing_details": [
+            "Correct brand and model number (the image shows 'IFB', not 'Whirlpool').",
+            "Specific error codes displayed on the control panel during the fault.",
+            "Nature of the noise (e.g., grinding, clicking, humming, banging).",
+            "Whether the drum spins freely by hand when the machine is powered off."
+          ],
+          "follow_up_questions": [
+            "Can you confirm the brand and model number? The image shows an IFB machine, not a Whirlpool.",
+            "Does the machine make the noise during the wash cycle, the spin cycle, or both?",
+            "Are there any error codes (letters/numbers) flashing on the display when the noise occurs?",
+            "When the machine is empty and powered off, can you rotate the drum by hand, or does it feel stuck?"
+          ]
+        },
+        "verification_status": "insufficient_evidence",
+        "safety_risk": {
+          "level": "critical",
+          "hazards": [
+            "Potential mechanical failure",
+            "Risk of electrical shock if attempting to open internal panels while plugged in"
+          ],
+          "immediate_actions": [
+            "Do not attempt to disassemble the machine.",
+            "Disconnect the power plug from the wall outlet if the noise is accompanied by a burning smell or sparks."
+          ],
+          "summary": "The machine appears physically intact, but the reported symptoms suggest internal mechanical issues. There is no immediate external safety hazard, but internal components should not be accessed by the user."
+        },
+        "recommended_next_steps": [
+          "Verify the correct brand and model number for accurate troubleshooting.",
+          "Check for any error codes on the display panel.",
+          "Ensure the machine is level on the floor.",
+          "Contact a professional technician for internal inspection of the drive system or bearings.",
+          "Always disconnect power before performing any external checks."
+        ],
+        "professional_help_required": true,
+        "visibleObservations": [
+          "The appliance is a top-load washing machine.",
+          "The brand logo on the front panel clearly reads 'IFB', which contradicts the user-provided brand 'Whirlpool'.",
+          "The exterior casing appears intact with no visible dents, rust, or external damage.",
+          "The control panel is visible and appears to be in a standard, non-error state (no specific error codes are illuminated in the image).",
+          "The machine is positioned on a tiled floor."
+        ],
+        "identifiedComponents": [
+          "Control panel",
+          "Top lid",
+          "Main cabinet/chassis"
+        ],
+        "possibleVisibleFaults": [
+          "Drive system failure (motor, belt, or coupling)",
+          "Lid switch or lock mechanism failure",
+          "Internal debris or obstruction in the drum",
+          "Suspension or bearing wear"
+        ],
+        "reportedSymptoms": [
+          "Drum not spinning",
+          "Unusual noise"
+        ],
+        "potentialCauses": [
+          "Possibility: Worn drive belt or motor coupling (possibility)",
+          "Possibility: Failed lid switch preventing spin cycle (possibility)",
+          "Possibility: Worn drum bearings or suspension rods (possibility)",
+          "Possibility: Foreign object trapped between the inner and outer drum (possibility)"
+        ],
+        "recommendedChecks": [
+          "Verify the correct brand and model number for accurate troubleshooting.",
+          "Check for any error codes on the display panel.",
+          "Ensure the machine is level on the floor.",
+          "Contact a professional technician for internal inspection of the drive system or bearings.",
+          "Always disconnect power before performing any external checks."
+        ],
+        "safetyWarnings": [
+          "Do not attempt to disassemble the machine.",
+          "Disconnect the power plug from the wall outlet if the noise is accompanied by a burning smell or sparks.",
+          "Potential mechanical failure",
+          "Risk of electrical shock if attempting to open internal panels while plugged in",
+          "Do not open internal electrical housings or perform live electrical repairs yourself."
+        ],
+        "confidenceAndLimitations": {
+          "confidenceLevel": "low",
+          "summary": "The visual assessment is limited to the exterior of the machine. The discrepancy between the user-provided brand and the visible brand (IFB) reduces confidence in the provided context.",
+          "limitations": [
+            "Cannot see internal mechanical components.",
+            "Cannot hear the reported noise.",
+            "User-provided model information conflicts with visual evidence.",
+            "External photographs alone cannot confirm hidden internal faults (such as motor windings, PCB boards, sealed bearings, or internal pumps)."
+          ]
+        }
+      }
+    }
+  ]
+}

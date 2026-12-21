@@ -12,9 +12,9 @@ export function FirebaseSetupNotice() {
     <View style={styles.container}>
       <Ionicons name="warning-outline" size={18} color="#B45309" style={styles.icon} />
       <View style={styles.content}>
-        <Text style={styles.title}>Backend API URL required</Text>
+        <Text style={styles.title}>Backend not connected</Text>
         <Text style={styles.body}>
-          Copy apps/mobile/.env.example to apps/mobile/.env and set EXPO_PUBLIC_API_URL (use your computer&apos;s local Wi-Fi IPv4 address for physical devices).
+          This preview build is running without a connected backend server. You can explore the app interface, while sign-in and live AI inspection require an active backend URL.
         </Text>
       </View>
     </View>

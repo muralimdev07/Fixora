@@ -17,8 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { COLORS, validateEmail, validatePassword } from '@fixora/shared';
 import { BrandLogo } from '@/components/BrandLogo';
-import { FirebaseSetupNotice } from '@/components/FirebaseSetupNotice';
-import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { ServerConnectionCard } from '@/components/ServerConnectionCard';
 import { useAuth } from '@/context/AuthContext';
 import type { AuthStackParamList } from '@/navigation/types';
 import { UI } from '@/theme/ui';
@@ -26,12 +25,13 @@ import { UI } from '@/theme/ui';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
-  const { loginWithEmail } = useAuth();
+  const { loginCustomer } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [showServerConfig, setShowServerConfig] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -51,7 +51,7 @@ export function LoginScreen({ navigation }: Props) {
 
     setSubmitting(true);
     try {
-      await loginWithEmail(email, password, rememberMe);
+      await loginCustomer(email, password, rememberMe);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally {
@@ -75,23 +75,25 @@ export function LoginScreen({ navigation }: Props) {
             <BrandLogo showTagline compact />
             <Pressable
               style={styles.backChip}
-              onPress={() => navigation.navigate('Landing')}
+              onPress={() => navigation.goBack()}
             >
-              <Ionicons name="home-outline" size={14} color={COLORS.primary} />
-              <Text style={styles.backChipText}>Welcome</Text>
+              <Ionicons name="arrow-back" size={14} color={COLORS.primary} />
+              <Text style={styles.backChipText}>Back</Text>
             </Pressable>
           </View>
 
           <View style={styles.heroBlock}>
-            <Text style={styles.title}>Sign in to your account</Text>
+            <View style={styles.rolePill}>
+              <Ionicons name="person-outline" size={12} color={COLORS.primary} />
+              <Text style={styles.rolePillText}>CUSTOMER SIGN IN</Text>
+            </View>
+            <Text style={styles.title}>Sign in to Customer Portal</Text>
             <Text style={styles.subtitle}>
-              Continue inspecting appliances and reviewing AI fault analysis.
+              Track appliance complaints, view AI solutions, and manage technician bookings.
             </Text>
           </View>
 
           <View style={styles.card}>
-            <FirebaseSetupNotice />
-
             {error ? (
               <View style={styles.errorBox}>
                 <Ionicons name="alert-circle" size={16} color={COLORS.danger} />
@@ -179,31 +181,31 @@ export function LoginScreen({ navigation }: Props) {
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <>
-                  <Text style={styles.primaryBtnText}>Sign In</Text>
+                  <Text style={styles.primaryBtnText}>Customer Sign In</Text>
                   <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
                 </>
               )}
             </Pressable>
-
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>or</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <GoogleSignInButton
-              label="Continue with Google"
-              onError={setError}
-              disabled
-            />
           </View>
 
           <View style={styles.footerRow}>
-            <Text style={styles.footerPrompt}>New to FIXORA AI? </Text>
-            <Pressable onPress={() => navigation.navigate('Register')}>
-              <Text style={styles.footerLink}>Create an account</Text>
+            <Text style={styles.footerPrompt}>New customer? </Text>
+            <Pressable onPress={() => navigation.replace('Register')}>
+              <Text style={styles.footerLink}>Create Customer Account</Text>
             </Pressable>
           </View>
+
+          <Pressable
+            onPress={() => setShowServerConfig((prev) => !prev)}
+            style={styles.serverToggleBtn}
+          >
+            <Ionicons name="wifi-outline" size={15} color={COLORS.primary} />
+            <Text style={styles.serverToggleText}>
+              {showServerConfig ? 'Hide Server Connection' : 'Server Connection & Diagnostics'}
+            </Text>
+          </Pressable>
+
+          {showServerConfig ? <ServerConnectionCard compact /> : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -211,25 +213,14 @@ export function LoginScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 28,
-    justifyContent: 'center',
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
+  scrollContent: { flexGrow: 1, padding: 20, paddingBottom: 32 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   backChip: {
     flexDirection: 'row',
@@ -239,110 +230,65 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: COLORS.primaryLight,
-    borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
   },
-  backChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
+  backChipText: { fontSize: 12.5, fontWeight: '700', color: COLORS.primary },
+  heroBlock: { marginBottom: 18 },
+  rolePill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: COLORS.primaryLight,
+    marginBottom: 8,
   },
-  heroBlock: {
-    marginBottom: 18,
-  },
-  title: {
-    fontSize: 25,
-    fontWeight: '800',
-    color: COLORS.navy,
-    letterSpacing: -0.4,
-  },
-  subtitle: {
-    marginTop: 6,
-    fontSize: 14,
-    lineHeight: 20,
-    color: COLORS.muted,
-  },
-  card: {
-    ...UI.card,
-    ...UI.shadow,
-    padding: 20,
-  },
+  rolePillText: { fontSize: 10.5, fontWeight: '800', color: COLORS.primary },
+  title: { fontSize: 24, fontWeight: '800', color: COLORS.navy, letterSpacing: -0.4 },
+  subtitle: { marginTop: 5, fontSize: 13.5, lineHeight: 19, color: COLORS.muted },
+  card: { ...UI.card, ...UI.shadow, padding: 20 },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    padding: 12,
     borderRadius: 12,
-    backgroundColor: COLORS.dangerTint,
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
     borderColor: '#FECACA',
     marginBottom: 14,
   },
-  errorText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#991B1B',
-    fontWeight: '600',
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.slate,
-    marginBottom: 7,
-  },
+  errorText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: COLORS.danger },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 14,
   },
-  forgotLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
-    marginBottom: 7,
-  },
+  label: { fontSize: 12.5, fontWeight: '700', color: COLORS.slate, marginBottom: 7 },
+  forgotLink: { fontSize: 12.5, fontWeight: '700', color: COLORS.primary, marginBottom: 7 },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 50,
-    borderRadius: 14,
+    height: 48,
+    borderRadius: 13,
     borderWidth: 1,
     borderColor: COLORS.border,
-    backgroundColor: COLORS.background,
-    paddingHorizontal: 13,
+    backgroundColor: '#F8FAFC',
+    marginBottom: 14,
+    paddingHorizontal: 12,
   },
-  inputIcon: {
-    marginRight: 10,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: COLORS.navy,
-    paddingVertical: 10,
-  },
-  eyeButton: {
-    paddingLeft: 8,
-  },
+  inputIcon: { marginRight: 9 },
+  input: { flex: 1, fontSize: 14.5, color: COLORS.navy },
+  eyeButton: { padding: 4 },
   rememberRow: {
-    marginTop: 14,
-    marginBottom: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 16,
   },
-  rememberLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  rememberText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.slate,
-  },
+  rememberLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rememberText: { fontSize: 13, fontWeight: '600', color: COLORS.slate },
   primaryBtn: {
     height: 50,
     borderRadius: 14,
@@ -352,47 +298,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  primaryBtnDisabled: {
-    opacity: 0.72,
-  },
-  primaryBtnPressed: {
-    backgroundColor: COLORS.primaryHover,
-  },
-  primaryBtnText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginVertical: 16,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-  dividerText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
-    textTransform: 'uppercase',
-  },
+  primaryBtnDisabled: { opacity: 0.7 },
+  primaryBtnPressed: { opacity: 0.9 },
+  primaryBtnText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
   footerRow: {
-    marginTop: 20,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 22,
+  },
+  footerPrompt: { fontSize: 13.5, color: COLORS.muted },
+  footerLink: { fontSize: 13.5, fontWeight: '800', color: COLORS.primary },
+  serverToggleBtn: {
+    marginTop: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
   },
-  footerPrompt: {
-    fontSize: 14,
-    color: COLORS.muted,
-  },
-  footerLink: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.primary,
-  },
+  serverToggleText: { fontSize: 12.5, fontWeight: '700', color: COLORS.primary },
 });

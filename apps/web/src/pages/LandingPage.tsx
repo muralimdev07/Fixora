@@ -179,15 +179,15 @@ export function LandingPage() {
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-cyan-600" />
-                Safety-first diagnostics
+                5-Agent LangGraph Workflow
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-cyan-600" />
-                Web &amp; Mobile synced
+                ChromaDB Manual RAG
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-cyan-600" />
-                Verified local repair discovery
+                Customer, Admin &amp; Technician Portals
               </span>
             </div>
           </div>
@@ -373,7 +373,7 @@ export function LandingPage() {
 
           <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-800 pt-6 text-xs text-slate-400 sm:flex-row">
             <p>{BRAND.copyright}</p>
-            <p>Phase 1 • Customer Portal &amp; Authentication</p>
+            <p>Agentic Home Appliance Support • LangGraph + ChromaDB + MySQL</p>
           </div>
         </div>
       </footer>

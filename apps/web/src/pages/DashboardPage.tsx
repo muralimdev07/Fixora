@@ -1,531 +1,975 @@
-import { useRef, useState, type ChangeEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
-  BadgeCheck,
-  History,
-  LayoutDashboard,
-  LogOut,
-  MapPin,
-  Plus,
-  ShieldCheck,
+  Bot,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  FileSearch,
+  ImagePlus,
+  Loader2,
+  MessageSquare,
+  RefreshCw,
+  Send,
+  ShieldAlert,
   Sparkles,
-  Star,
-  UploadCloud,
-  User as UserIcon,
+  Ticket,
   Wrench,
+  X,
 } from 'lucide-react';
 import {
-  SAMPLE_DIAGNOSES,
-  SAMPLE_REPAIR_HISTORY,
-  SAMPLE_REPAIR_SHOPS,
-  type ChatAttachment,
-  type FaultSeverity,
+  QUICK_DIAGNOSIS_PROMPTS,
+  RESOLVEAI_APPLIANCES,
+  RESOLVEAI_BRANDS,
+  type ComplaintMessageItem,
+  type ComplaintRecord,
+  type ComplaintStatus,
+  type TechnicianBookingRecord,
+  type TechnicianProfileRecord,
 } from '@fixora/shared';
-import { AiAssistantPanel } from '@/components/AiAssistantPanel';
-import { BrandLogo } from '@/components/BrandLogo';
+import { PortalLayout } from '@/components/PortalLayout';
 import { useAuth } from '@/context/AuthContext';
+import { webApi, type ComplaintSubmissionResponse } from '@/lib/api';
 
-type DashboardTab = 'overview' | 'assistant' | 'shops' | 'history' | 'profile';
-
-const SEVERITY_BADGE: Record<FaultSeverity, { label: string; classes: string }> = {
-  low: {
-    label: 'Low Risk',
-    classes: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  },
-  moderate: {
-    label: 'Moderate',
-    classes: 'bg-amber-50 text-amber-700 ring-amber-200',
-  },
-  critical: {
-    label: 'Safety Priority',
-    classes: 'bg-red-50 text-red-700 ring-red-200',
-  },
+const STATUS_BADGE: Record<ComplaintStatus, string> = {
+  Open: 'bg-blue-50 text-blue-700 ring-blue-200',
+  'In Progress': 'bg-cyan-50 text-cyan-700 ring-cyan-200',
+  Escalated: 'bg-amber-50 text-amber-800 ring-amber-200',
+  Resolved: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
 };
 
+const PRIORITY_BADGE: Record<string, string> = {
+  low: 'bg-slate-100 text-slate-700',
+  medium: 'bg-sky-50 text-sky-700',
+  high: 'bg-orange-50 text-orange-700',
+  critical: 'bg-red-50 text-red-700',
+};
+
+function formatDateTime(value?: string | null): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleString();
+}
+
+function getApplianceLabel(type: string): string {
+  return (
+    RESOLVEAI_APPLIANCES.find((a) => a.id === type)?.label ||
+    type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
+
 export function DashboardPage() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { token, user } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
-  const [pendingAttachment, setPendingAttachment] = useState<ChatAttachment | null>(null);
-  const [resetSignal, setResetSignal] = useState(0);
-  const [loggingOut, setLoggingOut] = useState(false);
+  // Complaint list & active ticket detail state
+  const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
+  const [bookings, setBookings] = useState<TechnicianBookingRecord[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
-  const uploadInputRef = useRef<HTMLInputElement | null>(null);
-  const assistantRef = useRef<HTMLDivElement | null>(null);
+  // New complaint form state
+  const [applianceType, setApplianceType] = useState<string>('washing_machine');
+  const [brand, setBrand] = useState<string>('Samsung');
+  const [model, setModel] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitBanner, setSubmitBanner] = useState<string | null>(null);
 
-  const customerName = user?.displayName || 'Customer';
-  const initials = customerName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
+  // Selected ticket inspection state
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedComplaint, setSelectedComplaint] = useState<ComplaintRecord | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [lastAiSummary, setLastAiSummary] =
+    useState<ComplaintSubmissionResponse['aiSummary'] | null>(null);
+  const [showAgentTrace, setShowAgentTrace] = useState(true);
 
-  const handleLogout = async () => {
-    setLoggingOut(true);
+  // Follow-up & resolution confirmation state
+  const [followupText, setFollowupText] = useState('');
+  const [sendingFollowup, setSendingFollowup] = useState(false);
+  const [confirmFeedback, setConfirmFeedback] = useState('');
+  const [confirmingResolution, setConfirmingResolution] = useState(false);
+
+  // Secondary Technician Booking drawer state
+  const [showBookingBox, setShowBookingBox] = useState(false);
+  const [technicians, setTechnicians] = useState<TechnicianProfileRecord[]>([]);
+  const [selectedTechId, setSelectedTechId] = useState<number | ''>('');
+  const [preferredDate, setPreferredDate] = useState('');
+  const [bookingNotes, setBookingNotes] = useState('');
+  const [creatingBooking, setCreatingBooking] = useState(false);
+  const [bookingSuccess, setBookingSuccess] = useState<string | null>(null);
+
+  const loadComplaintsAndBookings = useCallback(async () => {
+    if (!token) return;
+    setLoadingList(true);
+    setListError(null);
     try {
-      await logout();
-      navigate('/login', { replace: true });
+      const [compRes, bookRes] = await Promise.all([
+        webApi.listComplaints(token),
+        webApi.listBookings(token).catch(() => ({ bookings: [] })),
+      ]);
+      setComplaints(compRes.complaints);
+      setBookings(bookRes.bookings);
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : 'Unable to load complaints.');
     } finally {
-      setLoggingOut(false);
+      setLoadingList(false);
     }
-  };
+  }, [token]);
 
-  const handleStartNewDiagnosis = () => {
-    setResetSignal((prev) => prev + 1);
-    setActiveTab('assistant');
-    setTimeout(() => {
-      assistantRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 50);
-  };
+  const loadComplaintDetail = useCallback(
+    async (complaintId: number) => {
+      if (!token) return;
+      setLoadingDetail(true);
+      try {
+        const res = await webApi.getComplaint(token, complaintId);
+        setSelectedComplaint(res.complaint);
+      } catch (err) {
+        setSubmitError(err instanceof Error ? err.message : 'Failed to load ticket details.');
+      } finally {
+        setLoadingDetail(false);
+      }
+    },
+    [token]
+  );
 
-  const handleDropzoneUpload = (e: ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    loadComplaintsAndBookings();
+  }, [loadComplaintsAndBookings]);
+
+  useEffect(() => {
+    if (selectedId) {
+      loadComplaintDetail(selectedId);
+    }
+  }, [selectedId, loadComplaintDetail]);
+
+  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const previewUrl = URL.createObjectURL(file);
-    setPendingAttachment({
-      id: `upload-${Date.now()}`,
-      uri: previewUrl,
-      name: file.name,
-    });
-    setActiveTab('assistant');
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setImageFile(file);
+    setImagePreviewUrl(URL.createObjectURL(file));
     e.target.value = '';
   };
 
-  const navItems: Array<{ id: DashboardTab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'assistant', label: 'AI Assistant', icon: Sparkles },
-    { id: 'shops', label: 'Repair Shops', icon: MapPin },
-    { id: 'history', label: 'History', icon: History },
-    { id: 'profile', label: 'Profile', icon: UserIcon },
-  ];
+  const clearImage = () => {
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setImageFile(null);
+    setImagePreviewUrl(null);
+  };
+
+  const handleSubmitComplaint = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    setSubmitError(null);
+    setSubmitBanner(null);
+
+    if (description.trim().length < 5) {
+      setSubmitError('Please describe the appliance problem (at least 5 characters).');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await webApi.submitComplaint(token, {
+        applianceType,
+        brand,
+        model,
+        description: description.trim(),
+        imageFile,
+      });
+      setSubmitBanner(res.message);
+      setLastAiSummary(res.aiSummary);
+      setSelectedId(res.ticket.id);
+      setSelectedComplaint({
+        ...res.ticket,
+        messages: res.messages,
+      });
+      setDescription('');
+      clearImage();
+      await loadComplaintsAndBookings();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Complaint submission failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleFollowupSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!token || !selectedComplaint || followupText.trim().length < 3) return;
+    setSendingFollowup(true);
+    setSubmitError(null);
+    try {
+      const res = await webApi.sendComplaintFollowup(
+        token,
+        selectedComplaint.id,
+        followupText.trim()
+      );
+      setFollowupText('');
+      setLastAiSummary(res.aiSummary);
+      setSelectedComplaint({
+        ...res.ticket,
+        messages: res.messages,
+      });
+      setSubmitBanner(res.message);
+      await loadComplaintsAndBookings();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Follow-up update failed.');
+    } finally {
+      setSendingFollowup(false);
+    }
+  };
+
+  const handleConfirmResolution = async (resolved: boolean) => {
+    if (!token || !selectedComplaint) return;
+    setConfirmingResolution(true);
+    setSubmitError(null);
+    try {
+      const res = await webApi.confirmResolution(
+        token,
+        selectedComplaint.id,
+        resolved,
+        confirmFeedback.trim()
+      );
+      setSelectedComplaint(res.complaint);
+      setSubmitBanner(res.message);
+      setConfirmFeedback('');
+      await loadComplaintsAndBookings();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Could not update confirmation.');
+    } finally {
+      setConfirmingResolution(false);
+    }
+  };
+
+  const openTechnicianBooking = async () => {
+    if (!token || !selectedComplaint) return;
+    setShowBookingBox((prev) => !prev);
+    setBookingSuccess(null);
+    try {
+      const res = await webApi.listTechnicians(
+        token,
+        selectedComplaint.applianceType,
+        selectedComplaint.brand
+      );
+      setTechnicians(res.technicians);
+      if (res.technicians.length > 0) {
+        setSelectedTechId(res.technicians[0].userId);
+      }
+    } catch {
+      setTechnicians([]);
+    }
+  };
+
+  const handleBookTechnician = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!token || !selectedComplaint || !selectedTechId) return;
+    setCreatingBooking(true);
+    setSubmitError(null);
+    try {
+      const res = await webApi.createBooking(token, {
+        complaintId: selectedComplaint.id,
+        technicianUserId: Number(selectedTechId),
+        preferredDate,
+        customerNotes: bookingNotes,
+      });
+      setBookingSuccess(res.message);
+      setPreferredDate('');
+      setBookingNotes('');
+      await loadComplaintDetail(selectedComplaint.id);
+      await loadComplaintsAndBookings();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Technician booking failed.');
+    } finally {
+      setCreatingBooking(false);
+    }
+  };
+
+  const filteredComplaints = complaints.filter((c) =>
+    statusFilter === 'ALL' ? true : c.status === statusFilter
+  );
+
+  const openCount = complaints.filter((c) => c.status === 'Open' || c.status === 'In Progress').length;
+  const escalatedCount = complaints.filter((c) => c.status === 'Escalated').length;
+  const resolvedCount = complaints.filter((c) => c.status === 'Resolved').length;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-20 lg:flex lg:pb-0">
-      {/* Desktop Sidebar */}
-      <aside className="hidden border-r border-slate-200 bg-white lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between">
-        <div>
-          <div className="flex h-16 items-center border-b border-slate-100 px-5">
-            <BrandLogo showTagline size="sm" />
-          </div>
-
-          <div className="p-4">
-            <button
-              type="button"
-              onClick={handleStartNewDiagnosis}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800"
-            >
-              <Plus className="h-4 w-4" />
-              Start New Diagnosis
-            </button>
-
-            <nav className="mt-5 space-y-1" aria-label="Dashboard Navigation">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-brand-50 font-semibold text-brand-700'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+    <PortalLayout
+      title={`Customer Support Workspace — ${user?.displayName || 'Customer'}`}
+      subtitle="Submit appliance complaints, run our 5-agent LangGraph + ChromaDB troubleshooting workflow, track active tickets, and confirm resolution."
+    >
+      {/* Live KPI Row */}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-soft">
+          <p className="text-xs font-semibold text-slate-500">Total Tickets</p>
+          <p className="mt-1 text-2xl font-extrabold text-slate-900">{complaints.length}</p>
         </div>
-
-        {/* Sidebar Customer Profile & Logout */}
-        <div className="border-t border-slate-100 p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-2.5">
-            {user?.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={customerName}
-                className="h-9 w-9 rounded-lg object-cover"
-              />
-            ) : (
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-700 text-xs font-bold text-white">
-                {initials || 'C'}
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-slate-900">{customerName}</p>
-              <p className="truncate text-[11px] text-slate-500">{user?.email}</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-red-50 hover:border-red-200 hover:text-red-700"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            {loggingOut ? 'Signing out...' : 'Log out'}
-          </button>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-soft">
+          <p className="text-xs font-semibold text-cyan-700">Open / In Progress</p>
+          <p className="mt-1 text-2xl font-extrabold text-cyan-900">{openCount}</p>
         </div>
-      </aside>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 shadow-soft">
+          <p className="text-xs font-semibold text-amber-800">Escalated</p>
+          <p className="mt-1 text-2xl font-extrabold text-amber-900">{escalatedCount}</p>
+        </div>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-soft">
+          <p className="text-xs font-semibold text-emerald-700">Confirmed Resolved</p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-900">{resolvedCount}</p>
+        </div>
+      </div>
 
-      {/* Main Content */}
-      <div className="flex-1">
-        {/* Top Mobile/Tablet Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 lg:hidden">
-            <BrandLogo size="sm" />
-          </div>
+      {submitError && (
+        <div
+          role="alert"
+          className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-700"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{submitError}</span>
+        </div>
+      )}
 
-          <div className="hidden lg:block">
-            <h1 className="text-base font-bold text-slate-900">
-              Welcome back, {customerName}
-            </h1>
-            <p className="text-xs text-slate-500">
-              Customer Diagnostic Workspace • Phase 1 Preview
-            </p>
-          </div>
+      {submitBanner && (
+        <div
+          role="status"
+          className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-medium text-emerald-800"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+          <span>{submitBanner}</span>
+        </div>
+      )}
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleStartNewDiagnosis}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 lg:hidden"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New Diagnosis
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              aria-label="Log out"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
-          </div>
-        </header>
-
-        <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          {/* Welcome Banner (Mobile & Overview) */}
-          {(activeTab === 'overview' || activeTab === 'assistant') && (
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-brand-100 bg-white p-5 shadow-soft sm:flex-row sm:items-center sm:p-6">
+      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+        {/* Left: Submit New Complaint + Active Tickets List */}
+        <div className="space-y-6 lg:col-span-5">
+          {/* Complaint Submission Form */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+            <div className="flex items-center justify-between">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 ring-1 ring-cyan-200/80">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  FIXORA AI Customer Portal
-                </span>
-                <h2 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-                  Welcome, {customerName}
+                <h2 className="text-base font-bold text-slate-900">
+                  Submit Query or Complaint
                 </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Upload an appliance photo or chat with the AI Repair Assistant to begin a safe fault review.
+                <p className="text-xs text-slate-500">
+                  Analyzed by 5 LangGraph agents with manual RAG &amp; duplicate detection.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleStartNewDiagnosis}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800"
-              >
-                <Plus className="h-4 w-4" />
-                Start New Diagnosis
-              </button>
+              <Sparkles className="h-5 w-5 text-brand-700" />
             </div>
-          )}
 
-          {/* Upload Appliance Image + AI Assistant Grid */}
-          {(activeTab === 'overview' || activeTab === 'assistant') && (
-            <div ref={assistantRef} className="grid gap-6 lg:grid-cols-12">
-              {/* Upload Appliance Image Section */}
-              <div className="space-y-6 lg:col-span-4">
-                <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-soft">
-                  <h3 className="text-sm font-bold text-slate-900">Upload Appliance Image</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                    Attach a photo of the control panel error, worn part, or leak to stage it in the assistant.
-                  </p>
-
-                  <input
-                    ref={uploadInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleDropzoneUpload}
-                    className="hidden"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => uploadInputRef.current?.click()}
-                    className="mt-4 flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-4 py-7 text-center transition-colors hover:border-brand-400 hover:bg-brand-50/40"
+            <form onSubmit={handleSubmitComplaint} className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Appliance Type
+                  </label>
+                  <select
+                    value={applianceType}
+                    onChange={(e) => setApplianceType(e.target.value)}
+                    disabled={submitting}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
                   >
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-                      <UploadCloud className="h-5 w-5" />
-                    </div>
-                    <p className="mt-3 text-xs font-semibold text-slate-800">
-                      Click to upload appliance image
-                    </p>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      PNG, JPG or WEBP • Staged in Assistant UI
-                    </p>
-                  </button>
-                </section>
+                    {RESOLVEAI_APPLIANCES.map((app) => (
+                      <option key={app.id} value={app.id}>
+                        {app.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                {/* Safety Notice Card */}
-                <section className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4">
-                  <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                    <div>
-                      <h4 className="text-xs font-bold text-amber-900">Safety First Reminder</h4>
-                      <p className="mt-1 text-xs leading-relaxed text-amber-800">
-                        Always disconnect mains power and shut off gas or water valves before inspecting internal components.
-                      </p>
-                    </div>
-                  </div>
-                </section>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Brand</label>
+                  <select
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    disabled={submitting}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
+                  >
+                    {RESOLVEAI_BRANDS.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              {/* AI Repair Assistant ChatGPT-style interface */}
-              <div className="lg:col-span-8">
-                <AiAssistantPanel
-                  pendingAttachment={pendingAttachment}
-                  onClearPendingAttachment={() => setPendingAttachment(null)}
-                  onAttachImage={(attachment) => setPendingAttachment(attachment)}
-                  resetSignal={resetSignal}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Model Name / Number <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  disabled={submitting}
+                  placeholder="e.g. WW70T502DAN, SilencePlus, Dual Inverter"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none"
                 />
               </div>
-            </div>
-          )}
 
-          {/* Recent Diagnosis Section (Sample UI only) */}
-          {activeTab === 'overview' && (
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-soft sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Recent Diagnosis</h3>
-                  <p className="text-xs text-slate-500">
-                    Sample UI preview of structured fault summaries
-                  </p>
-                </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                  Sample Data
-                </span>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Describe Your Issue or Error Code
+                </label>
+                <textarea
+                  rows={4}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  disabled={submitting}
+                  placeholder="Describe symptoms, error codes on display (e.g. 5C, E24, CH05), or safety concerns..."
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none"
+                />
               </div>
 
-              <div className="mt-4 grid gap-4 md:grid-cols-3">
-                {SAMPLE_DIAGNOSES.map((diag) => {
-                  const badge = SEVERITY_BADGE[diag.severity];
-                  return (
-                    <article
-                      key={diag.id}
-                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-4"
+              {/* Quick prompt helpers */}
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_DIAGNOSIS_PROMPTS.map((qPrompt, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setDescription(qPrompt)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
+                  >
+                    + Example {i + 1}
+                  </button>
+                ))}
+              </div>
+
+              {/* Optional secondary Gemini Vision upload */}
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-700">
+                      Optional Appliance Photo (Secondary Vision Check)
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Extracts visible error codes or exterior damage; hidden internal faults cannot be confirmed from photos alone.
+                    </p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    <ImagePlus className="h-3.5 w-3.5 text-brand-700" />
+                    Attach
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/heic"
+                      onChange={handleImageChange}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                {imagePreviewUrl && (
+                  <div className="mt-2.5 flex items-center justify-between rounded-lg border border-slate-200 bg-white p-2">
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={imagePreviewUrl}
+                        alt="Appliance attachment preview"
+                        className="h-10 w-10 rounded-md object-cover"
+                      />
+                      <span className="max-w-[180px] truncate text-xs font-medium text-slate-700">
+                        {imageFile?.name}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearImage}
+                      className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-700">
-                            {diag.category}
-                          </span>
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                {submitting ? 'Running ResolveAI 5-Agent Workflow...' : 'Submit Complaint to ResolveAI'}
+              </button>
+            </form>
+          </section>
+
+          {/* My Complaint Tickets */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-slate-900">Your Support Tickets</h2>
+              <button
+                type="button"
+                onClick={loadComplaintsAndBookings}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {['ALL', 'Open', 'In Progress', 'Escalated', 'Resolved'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    statusFilter === st
+                      ? 'bg-brand-700 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+
+            {listError && (
+              <p className="mt-3 text-xs font-medium text-red-600">{listError}</p>
+            )}
+
+            {loadingList ? (
+              <div className="mt-6 flex items-center justify-center gap-2 py-6 text-xs text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading tickets...
+              </div>
+            ) : filteredComplaints.length === 0 ? (
+              <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
+                <Ticket className="mx-auto h-7 w-7 text-slate-400" />
+                <p className="mt-2 text-xs font-semibold text-slate-700">
+                  No complaint tickets found
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Submit a complaint above to create your first tracked ticket.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2.5">
+                {filteredComplaints.map((ticket) => {
+                  const isActive = selectedComplaint?.id === ticket.id;
+                  return (
+                    <button
+                      key={ticket.id}
+                      type="button"
+                      onClick={() => setSelectedId(ticket.id)}
+                      className={`w-full rounded-xl border p-3.5 text-left transition-all ${
+                        isActive
+                          ? 'border-brand-600 bg-brand-50/40 ring-1 ring-brand-600'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-brand-800">
+                          {ticket.ticketCode}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {ticket.repeatCount >= 2 && (
+                            <span className="rounded-md bg-purple-50 px-1.5 py-0.5 text-[10px] font-bold text-purple-700">
+                              Repeat ×{ticket.repeatCount}
+                            </span>
+                          )}
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${badge.classes}`}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
+                              STATUS_BADGE[ticket.status] || 'bg-slate-100 text-slate-700'
+                            }`}
                           >
-                            {badge.label}
+                            {ticket.status}
                           </span>
                         </div>
-                        <h4 className="mt-2 text-sm font-bold text-slate-900">
-                          {diag.applianceName}
-                        </h4>
-                        <p className="mt-1 text-xs text-slate-600">{diag.symptomSummary}</p>
-                        <p className="mt-2 text-xs text-slate-500">
-                          <strong className="text-slate-700">Likely cause:</strong>{' '}
-                          {diag.probableCause}
-                        </p>
                       </div>
-                      <div className="mt-4 flex items-center justify-between border-t border-slate-200/70 pt-3 text-[11px] text-slate-500">
-                        <span>{diag.dateLabel}</span>
-                        <span className="font-semibold text-slate-700">{diag.status}</span>
-                      </div>
-                    </article>
+                      <p className="mt-1.5 text-xs font-bold text-slate-900">
+                        {ticket.brand ? `${ticket.brand} ` : ''}
+                        {getApplianceLabel(ticket.applianceType)}
+                        {ticket.model ? ` (${ticket.model})` : ''}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600">
+                        {ticket.issueSummary}
+                      </p>
+                    </button>
                   );
                 })}
               </div>
-            </section>
-          )}
+            )}
+          </section>
+        </div>
 
-          {/* Find Nearby Repair Shops Section (Sample UI only) */}
-          {(activeTab === 'overview' || activeTab === 'shops') && (
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-soft sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Find Nearby Repair Shops
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Sample UI preview of verified local repair professionals
-                  </p>
-                </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                  Sample Data
-                </span>
-              </div>
-
-              <div className="mt-4 grid gap-4 md:grid-cols-3">
-                {SAMPLE_REPAIR_SHOPS.map((shop) => (
-                  <article
-                    key={shop.id}
-                    className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm"
-                  >
+        {/* Right: Active Ticket AI Resolution, RAG Sources, Trace, Confirmation & Booking */}
+        <div className="lg:col-span-7">
+          {!selectedComplaint && !loadingDetail ? (
+            <div className="flex h-full min-h-[420px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-soft">
+              <Bot className="h-12 w-12 text-brand-600" />
+              <h3 className="mt-4 text-lg font-bold text-slate-900">
+                Select a Ticket or Submit a New Complaint
+              </h3>
+              <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-600">
+                Every ticket tracks customer messages, 5-agent LangGraph decisions, ChromaDB product
+                manual citations, safety escalations, and explicit resolution confirmation.
+              </p>
+            </div>
+          ) : loadingDetail && !selectedComplaint ? (
+            <div className="flex min-h-[320px] items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 shadow-soft">
+              <Loader2 className="h-6 w-6 animate-spin text-brand-700" />
+            </div>
+          ) : (
+            selectedComplaint && (
+              <div className="space-y-5">
+                {/* Ticket Header Card */}
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <Wrench className="h-4 w-4 text-brand-700" />
-                          <h4 className="text-sm font-bold text-slate-900">{shop.name}</h4>
-                        </div>
-                        {shop.verified && (
-                          <BadgeCheck
-                            className="h-4 w-4 shrink-0 text-cyan-600"
-                            aria-label="Verified Shop"
-                          />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-extrabold text-brand-800">
+                          {selectedComplaint.ticketCode}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${
+                            STATUS_BADGE[selectedComplaint.status]
+                          }`}
+                        >
+                          {selectedComplaint.status}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                            PRIORITY_BADGE[selectedComplaint.priority] || 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {selectedComplaint.priority} priority
+                        </span>
+                        {selectedComplaint.repeatCount >= 2 && (
+                          <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-bold text-purple-800">
+                            Repeat Issue ×{selectedComplaint.repeatCount}
+                          </span>
                         )}
                       </div>
-                      <p className="mt-1.5 text-xs font-medium text-slate-600">
-                        {shop.specialty}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">{shop.address}</p>
-                    </div>
 
-                    <div className="mt-4 border-t border-slate-100 pt-3">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
-                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                          {shop.rating} ({shop.reviewCount})
-                        </span>
-                        <span className="text-slate-500">{shop.distance}</span>
-                      </div>
-                      <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">
-                        {shop.availability}
+                      <h2 className="mt-2 text-lg font-extrabold text-slate-900">
+                        {selectedComplaint.brand} {getApplianceLabel(selectedComplaint.applianceType)}
+                        {selectedComplaint.model ? ` — ${selectedComplaint.model}` : ''}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Category: <span className="font-semibold text-slate-700">{selectedComplaint.complaintCategory}</span> • Created {formatDateTime(selectedComplaint.createdAt)}
                       </p>
                     </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
 
-          {/* Repair History Section (Sample UI only) */}
-          {(activeTab === 'overview' || activeTab === 'history') && (
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-soft sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Repair History</h3>
-                  <p className="text-xs text-slate-500">
-                    Sample UI preview of past appliance diagnostics and outcomes
-                  </p>
-                </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                  Sample Data
-                </span>
-              </div>
-
-              <div className="mt-4 divide-y divide-slate-100">
-                {SAMPLE_REPAIR_HISTORY.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="flex flex-col justify-between gap-2 py-3.5 sm:flex-row sm:items-center"
-                  >
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">{entry.appliance}</h4>
-                      <p className="text-xs text-slate-600">
-                        {entry.issue} — <span className="text-slate-500">{entry.actionTaken}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs">
-                      <span className="text-slate-500">{entry.date}</span>
-                      <span className="rounded-full bg-brand-50 px-2.5 py-1 font-semibold text-brand-700">
-                        {entry.outcome}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={openTechnicianBooking}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Wrench className="h-3.5 w-3.5 text-brand-700" />
+                      Book Technician
+                    </button>
                   </div>
-                ))}
-              </div>
-            </section>
-          )}
 
-          {/* Customer Profile Section */}
-          {activeTab === 'profile' && (
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-soft">
-              <h3 className="text-base font-bold text-slate-900">Customer Profile</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Manage your authenticated FIXORA AI customer account.
-              </p>
-
-              <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-4">
-                  {user?.photoURL ? (
-                    <img
-                      src={user.photoURL}
-                      alt={customerName}
-                      className="h-14 w-14 rounded-2xl object-cover ring-1 ring-slate-200"
-                    />
-                  ) : (
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-700 text-lg font-bold text-white">
-                      {initials || 'C'}
+                  {/* Safety Warnings */}
+                  {selectedComplaint.safetyWarnings?.length > 0 && (
+                    <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5">
+                      <div className="flex items-center gap-2 text-xs font-bold text-red-800">
+                        <ShieldAlert className="h-4 w-4 shrink-0" />
+                        Safety Advisory ({selectedComplaint.safetyRisk.toUpperCase()} Risk)
+                      </div>
+                      <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs text-red-700">
+                        {selectedComplaint.safetyWarnings.map((warn, idx) => (
+                          <li key={idx}>{warn}</li>
+                        ))}
+                      </ul>
                     </div>
                   )}
-                  <div>
-                    <p className="text-base font-bold text-slate-900">{customerName}</p>
-                    <p className="text-sm text-slate-600">{user?.email}</p>
-                    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-cyan-50 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-700">
-                      Sign-in Provider: {user?.providerId}
-                    </p>
+
+                  {/* Escalation Banner */}
+                  {selectedComplaint.status === 'Escalated' && selectedComplaint.escalatedReason && (
+                    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                      <p className="font-bold">Escalated to Admin Operations Dashboard</p>
+                      <p className="mt-0.5">{selectedComplaint.escalatedReason}</p>
+                    </div>
+                  )}
+
+                  {/* Suggested Solution & Steps */}
+                  {selectedComplaint.aiSolutionSummary && (
+                    <div className="mt-4 rounded-xl border border-brand-100 bg-brand-50/40 p-4">
+                      <p className="text-xs font-bold uppercase tracking-wide text-brand-800">
+                        ResolveAI Recommended Guidance
+                      </p>
+                      <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-slate-800">
+                        {selectedComplaint.aiSolutionSummary}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Customer Resolution Confirmation Action */}
+                  {selectedComplaint.status !== 'Resolved' && (
+                    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <p className="text-xs font-bold text-slate-900">
+                        Did these steps resolve your appliance issue?
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-600">
+                        ResolveAI never marks a ticket Resolved without your confirmation.
+                      </p>
+                      <input
+                        type="text"
+                        value={confirmFeedback}
+                        onChange={(e) => setConfirmFeedback(e.target.value)}
+                        placeholder="Optional feedback note..."
+                        className="mt-2.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-brand-600 focus:outline-none"
+                      />
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={confirmingResolution}
+                          onClick={() => handleConfirmResolution(true)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Yes, Issue Resolved
+                        </button>
+                        <button
+                          type="button"
+                          disabled={confirmingResolution}
+                          onClick={() => handleConfirmResolution(false)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          No, Escalate Unresolved Ticket
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Optional Technician Booking Panel */}
+                  {showBookingBox && (
+                    <form
+                      onSubmit={handleBookTechnician}
+                      className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-bold text-slate-900">
+                          Schedule Certified Technician Service
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setShowBookingBox(false)}
+                          className="text-xs text-slate-500 hover:text-slate-800"
+                        >
+                          Close
+                        </button>
+                      </div>
+
+                      {technicians.length === 0 ? (
+                        <p className="text-xs text-slate-600">
+                          No available technicians registered for this appliance yet. Escalated tickets are still monitored by Admin Operations.
+                        </p>
+                      ) : (
+                        <>
+                          <select
+                            value={selectedTechId}
+                            onChange={(e) => setSelectedTechId(Number(e.target.value))}
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                          >
+                            {technicians.map((t) => (
+                              <option key={t.userId} value={t.userId}>
+                                {t.fullName} — {t.serviceArea} ({t.brandExpertise.join(', ') || 'Multi-brand'})
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={preferredDate}
+                            onChange={(e) => setPreferredDate(e.target.value)}
+                            placeholder="Preferred visit slot (e.g. Tomorrow 10:00 AM)"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={bookingNotes}
+                            onChange={(e) => setBookingNotes(e.target.value)}
+                            placeholder="Address / entry notes for technician"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                          />
+                          <button
+                            type="submit"
+                            disabled={creatingBooking}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-800"
+                          >
+                            {creatingBooking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                            Confirm Booking Request
+                          </button>
+                        </>
+                      )}
+
+                      {bookingSuccess && (
+                        <p className="text-xs font-semibold text-emerald-700">{bookingSuccess}</p>
+                      )}
+                    </form>
+                  )}
+                </section>
+
+                {/* ChromaDB RAG Knowledge Sources */}
+                {selectedComplaint.ragSources?.length > 0 && (
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+                    <div className="flex items-center gap-2">
+                      <FileSearch className="h-4 w-4 text-brand-700" />
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Knowledge Base Sources Retrieved (ChromaDB RAG)
+                      </h3>
+                    </div>
+                    <div className="mt-3 space-y-2.5">
+                      {selectedComplaint.ragSources.map((src, idx) => (
+                        <div
+                          key={`${src.docSlug}-${idx}`}
+                          className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-bold text-slate-900">{src.title}</p>
+                            <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-brand-700 ring-1 ring-slate-200">
+                              {src.brand} • {src.category}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-slate-600">{src.snippet}</p>
+                          <p className="mt-1 text-[10px] text-slate-400">
+                            Source: {src.sourceAttribution}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* Collapsible 5-Agent LangGraph Execution Trace */}
+                {(lastAiSummary?.agentTrace?.length || selectedComplaint.agentTrace?.length) ? (
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+                    <button
+                      type="button"
+                      onClick={() => setShowAgentTrace((prev) => !prev)}
+                      className="flex w-full items-center justify-between text-left"
+                    >
+                      <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                        <Bot className="h-4 w-4 text-brand-700" />
+                        LangGraph 5-Agent Decision Trace
+                      </span>
+                      {showAgentTrace ? (
+                        <ChevronUp className="h-4 w-4 text-slate-500" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-500" />
+                      )}
+                    </button>
+
+                    {showAgentTrace && (
+                      <ol className="mt-3 space-y-2 border-l-2 border-brand-100 pl-4">
+                        {(lastAiSummary?.agentTrace || selectedComplaint.agentTrace).map(
+                          (step, idx) => (
+                            <li key={idx} className="text-xs">
+                              <p className="font-bold text-slate-900">
+                                {step.agent}{' '}
+                                {step.decision && (
+                                  <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-brand-800">
+                                    {step.decision}
+                                  </span>
+                                )}
+                              </p>
+                              <p className="mt-0.5 text-slate-600">{step.summary}</p>
+                            </li>
+                          )
+                        )}
+                      </ol>
+                    )}
+                  </section>
+                ) : null}
+
+                {/* Follow-up Ticket Conversation */}
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 text-brand-700" />
+                    <h3 className="text-sm font-bold text-slate-900">Ticket Conversation Log</h3>
                   </div>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100"
-                >
-                  <LogOut className="h-4 w-4" />
-                  {loggingOut ? 'Signing out...' : 'Sign out of FIXORA AI'}
-                </button>
+                  <div className="mt-3 max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                    {(selectedComplaint.messages || []).map((msg: ComplaintMessageItem) => (
+                      <div
+                        key={msg.id}
+                        className={`rounded-xl p-3 text-xs ${
+                          msg.senderType === 'customer'
+                            ? 'ml-6 bg-brand-700 text-white'
+                            : msg.senderType === 'admin' || msg.senderType === 'technician'
+                            ? 'mr-6 border border-amber-200 bg-amber-50 text-amber-950'
+                            : 'mr-6 border border-slate-200 bg-slate-50 text-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[10px] opacity-80">
+                          <span className="font-bold uppercase">
+                            {msg.agentName || msg.senderType}
+                          </span>
+                          <span>{formatDateTime(msg.createdAt)}</span>
+                        </div>
+                        <p className="mt-1 whitespace-pre-line leading-relaxed">
+                          {msg.messageText}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {selectedComplaint.status !== 'Resolved' && (
+                    <form onSubmit={handleFollowupSubmit} className="mt-4 flex gap-2">
+                      <input
+                        type="text"
+                        value={followupText}
+                        onChange={(e) => setFollowupText(e.target.value)}
+                        disabled={sendingFollowup}
+                        placeholder="Reply to continue troubleshooting on this ticket..."
+                        className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={sendingFollowup || followupText.trim().length < 3}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                      >
+                        {sendingFollowup ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" />
+                        )}
+                        Send
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Active Bookings for this customer */}
+                  {bookings.filter((b) => b.complaintId === selectedComplaint.id).length > 0 && (
+                    <div className="mt-4 border-t border-slate-100 pt-3">
+                      <p className="text-xs font-bold text-slate-700">Linked Technician Visits</p>
+                      <div className="mt-2 space-y-1.5">
+                        {bookings
+                          .filter((b) => b.complaintId === selectedComplaint.id)
+                          .map((b) => (
+                            <div
+                              key={b.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                            >
+                              <span className="font-semibold text-slate-800">
+                                {b.bookingCode} • {b.technicianName} ({b.serviceArea})
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-slate-200">
+                                <Clock className="h-3 w-3" />
+                                {b.status}
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
               </div>
-            </section>
+            )
           )}
-        </main>
+        </div>
       </div>
-
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile Dashboard Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden"
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center justify-center py-2.5 text-[11px] font-medium ${
-                isActive ? 'text-brand-700 font-semibold' : 'text-slate-500'
-              }`}
-            >
-              <Icon className="mb-1 h-4 w-4" />
-              <span className="truncate">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-    </div>
+    </PortalLayout>
   );
 }

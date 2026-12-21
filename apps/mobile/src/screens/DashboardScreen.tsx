@@ -1,15 +1,30 @@
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import * as ImagePicker from 'expo-image-picker';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { COLORS } from '@fixora/shared';
+import {
+  COLORS,
+  RESOLVEAI_APPLIANCES,
+  type ComplaintRecord,
+  type ComplaintStatus,
+} from '@fixora/shared';
 import { BrandLogo } from '@/components/BrandLogo';
 import { EmptyStateCard } from '@/components/EmptyStateCard';
 import { useAuth } from '@/context/AuthContext';
+import { listMobileComplaintsApi } from '@/lib/api';
 import type {
   CustomerRootStackParamList,
   CustomerTabParamList,
@@ -25,69 +40,71 @@ type Props = {
   navigation: DashboardNavProp;
 };
 
+const STATUS_BADGE: Record<ComplaintStatus, { bg: string; text: string }> = {
+  Open: { bg: '#DBEAFE', text: '#1D4ED8' },
+  'In Progress': { bg: '#CFFAFE', text: '#0E7490' },
+  Escalated: { bg: '#FEF3C7', text: '#B45309' },
+  Resolved: { bg: '#D1FAE5', text: '#047857' },
+};
+
+function applianceLabel(type: string): string {
+  return (
+    RESOLVEAI_APPLIANCES.find((a) => a.id === type)?.label ||
+    type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
+
 export function DashboardScreen({ navigation }: Props) {
-  const { user, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const customerName = user?.displayName?.trim() || user?.email?.split('@')[0] || 'there';
 
-  const handleUploadImage = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(
-        'Photo Permission Needed',
-        'Allow photo library access so you can upload an appliance image.'
-      );
-      return;
-    }
+  const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.85,
-    });
+  const loadComplaints = useCallback(
+    async (isRefresh = false) => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        const res = await listMobileComplaintsApi(token);
+        setComplaints(res.complaints || []);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to load complaints.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [token]
+  );
 
-    if (!result.canceled && result.assets[0]) {
-      const asset = result.assets[0];
-      navigation.navigate('Assistant', {
-        stagedAttachment: {
-          id: `mobile-img-${Date.now()}`,
-          uri: asset.uri,
-          name: asset.fileName || 'appliance-photo.jpg',
-        },
-      });
-    }
-  };
+  useEffect(() => {
+    loadComplaints(false);
+  }, [loadComplaints]);
 
-  const handleCameraCapture = async () => {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(
-        'Camera Permission Needed',
-        'Allow camera access to capture an appliance photo.'
-      );
-      return;
-    }
+  useFocusEffect(
+    useCallback(() => {
+      loadComplaints(false);
+    }, [loadComplaints])
+  );
 
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ['images'],
-      quality: 0.85,
-    });
-
-    if (!result.canceled && result.assets[0]) {
-      const asset = result.assets[0];
-      navigation.navigate('Assistant', {
-        stagedAttachment: {
-          id: `mobile-cam-${Date.now()}`,
-          uri: asset.uri,
-          name: asset.fileName || 'camera-photo.jpg',
-        },
-      });
-    }
-  };
+  const activeTickets = complaints.filter((c) => c.status !== 'Resolved');
+  const escalatedTickets = complaints.filter((c) => c.status === 'Escalated');
+  const resolvedTickets = complaints.filter((c) => c.status === 'Resolved');
+  const recentUpdates = complaints.slice(0, 4);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar style="dark" />
       <View style={styles.topBar}>
-        <BrandLogo compact />
+        <BrandLogo compact showTagline />
         <Pressable
           onPress={logout}
           hitSlop={8}
@@ -101,116 +118,200 @@ export function DashboardScreen({ navigation }: Props) {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadComplaints(true)} />
+        }
       >
-        {/* Welcome Hero */}
+        {/* Welcome & Complaint Support Hero */}
         <View style={styles.heroCard}>
           <View style={styles.heroBadge}>
-            <Ionicons name="sparkles" size={13} color={UI.midnightGlow} />
-            <Text style={styles.heroBadgeText}>FIXORA AI DIAGNOSTICS</Text>
+            <Ionicons name="headset-outline" size={13} color={UI.midnightGlow} />
+            <Text style={styles.heroBadgeText}>RESOLVEAI CUSTOMER SUPPORT</Text>
           </View>
           <Text style={styles.welcomeTitle}>Welcome, {customerName}</Text>
           <Text style={styles.welcomeSub}>
-            Upload a washing machine photo and select symptoms for Gemini Vision fault analysis.
+            Submit appliance queries and complaints, receive manual-backed AI troubleshooting, and track support tickets through resolution.
           </Text>
 
           <View style={styles.heroButtons}>
             <Pressable
-              onPress={() => navigation.navigate('WashingMachineUpload')}
+              onPress={() => navigation.navigate('RaiseComplaint')}
               style={({ pressed }) => [
                 styles.heroPrimaryBtn,
                 pressed && { opacity: 0.9 },
               ]}
             >
-              <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.heroPrimaryText}>Start New Diagnosis</Text>
+              <Ionicons name="add-circle-outline" size={19} color="#FFFFFF" />
+              <Text style={styles.heroPrimaryText}>Raise a Complaint</Text>
             </Pressable>
-          </View>
-        </View>
 
-        {/* Quick Actions */}
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionHeading}>Quick Actions</Text>
-          <View style={styles.quickGrid}>
             <Pressable
               onPress={() => navigation.navigate('Assistant', { startFresh: Date.now() })}
-              style={({ pressed }) => [styles.actionCard, pressed && styles.cardPressed]}
+              style={({ pressed }) => [
+                styles.heroSecondaryBtn,
+                pressed && { opacity: 0.85 },
+              ]}
             >
-              <View style={[styles.actionIcon, { backgroundColor: COLORS.primaryLight }]}>
-                <Ionicons name="chatbubbles-outline" size={20} color={COLORS.primary} />
-              </View>
-              <Text style={styles.actionTitle}>AI Assistant</Text>
-              <Text style={styles.actionSub}>Describe symptoms or stage photos</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => navigation.navigate('WashingMachineUpload')}
-              style={({ pressed }) => [styles.actionCard, pressed && styles.cardPressed]}
-            >
-              <View style={[styles.actionIcon, { backgroundColor: COLORS.cyanTint }]}>
-                <Ionicons name="scan-outline" size={20} color={COLORS.cyan} />
-              </View>
-              <Text style={styles.actionTitle}>Washing Machine</Text>
-              <Text style={styles.actionSub}>Visual check with Gemini Vision</Text>
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color="#E2E8F0" />
+              <Text style={styles.heroSecondaryText}>Ask a Query</Text>
             </Pressable>
           </View>
         </View>
 
-        {/* Upload Appliance Image */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Upload Appliance Image</Text>
-          <Text style={styles.cardSub}>
-            Stage a photo from your device into the AI Repair Assistant.
+        {/* My Complaints / Tickets Overview Counts */}
+        <View style={styles.metricsRow}>
+          <Pressable
+            onPress={() => navigation.navigate('History', { initialFilter: 'ALL' })}
+            style={styles.metricCard}
+          >
+            <Text style={styles.metricValue}>{complaints.length}</Text>
+            <Text style={styles.metricLabel}>My Complaints</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => navigation.navigate('History', { initialFilter: 'ACTIVE' })}
+            style={styles.metricCard}
+          >
+            <Text style={[styles.metricValue, { color: COLORS.primary }]}>
+              {activeTickets.length}
+            </Text>
+            <Text style={styles.metricLabel}>Active &amp; Pending</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => navigation.navigate('History', { initialFilter: 'RESOLVED' })}
+            style={styles.metricCard}
+          >
+            <Text style={[styles.metricValue, { color: '#047857' }]}>
+              {resolvedTickets.length}
+            </Text>
+            <Text style={styles.metricLabel}>Resolved</Text>
+          </Pressable>
+        </View>
+
+        {error ? (
+          <View style={styles.errorBanner}>
+            <Ionicons name="alert-circle-outline" size={16} color="#B91C1C" />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
+
+        {/* Active & Pending Tickets + Recent Complaint Updates */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionHeading}>Recent Complaint Updates</Text>
+            <Pressable onPress={() => navigation.navigate('History', { initialFilter: 'ALL' })}>
+              <Text style={styles.sectionLink}>View All ({complaints.length})</Text>
+            </Pressable>
+          </View>
+
+          {loading && complaints.length === 0 ? (
+            <View style={styles.loadingCard}>
+              <ActivityIndicator size="small" color={COLORS.primary} />
+              <Text style={styles.loadingLabel}>Loading your support tickets...</Text>
+            </View>
+          ) : recentUpdates.length === 0 ? (
+            <EmptyStateCard
+              compact
+              icon="ticket-outline"
+              title="No active complaints or queries yet"
+              description="Submit a washing machine, refrigerator, AC, microwave, dishwasher, or purifier issue to receive AI-guided solutions and a tracked support ticket."
+              actionLabel="Raise a Complaint"
+              onAction={() => navigation.navigate('RaiseComplaint')}
+            />
+          ) : (
+            <View style={styles.ticketList}>
+              {recentUpdates.map((ticket) => {
+                const badge = STATUS_BADGE[ticket.status] || STATUS_BADGE.Open;
+                return (
+                  <Pressable
+                    key={ticket.id}
+                    onPress={() =>
+                      navigation.navigate('ComplaintDetail', { complaintId: ticket.id })
+                    }
+                    style={({ pressed }) => [styles.ticketCard, pressed && { opacity: 0.88 }]}
+                  >
+                    <View style={styles.ticketTopRow}>
+                      <Text style={styles.ticketCode}>{ticket.ticketCode}</Text>
+                      <View style={styles.ticketBadges}>
+                        {ticket.repeatCount >= 2 ? (
+                          <View style={styles.repeatChip}>
+                            <Text style={styles.repeatChipText}>Repeat ×{ticket.repeatCount}</Text>
+                          </View>
+                        ) : null}
+                        <View style={[styles.statusChip, { backgroundColor: badge.bg }]}>
+                          <Text style={[styles.statusChipText, { color: badge.text }]}>
+                            {ticket.status}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    <Text style={styles.ticketAppliance}>
+                      {ticket.brand ? `${ticket.brand} ` : ''}
+                      {applianceLabel(ticket.applianceType)}
+                      {ticket.model ? ` (${ticket.model})` : ''}
+                    </Text>
+                    <Text style={styles.ticketSummary} numberOfLines={2}>
+                      {ticket.issueSummary}
+                    </Text>
+
+                    {ticket.aiSolutionSummary ? (
+                      <View style={styles.aiPreviewRow}>
+                        <Ionicons name="sparkles" size={13} color={COLORS.primary} />
+                        <Text style={styles.aiPreviewText} numberOfLines={1}>
+                          AI Guidance Ready • Tap to view &amp; confirm
+                        </Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        {/* Escalated / Resolved Quick Status Callout */}
+        {escalatedTickets.length > 0 ? (
+          <Pressable
+            onPress={() => navigation.navigate('History', { initialFilter: 'ESCALATED' })}
+            style={styles.escalationNotice}
+          >
+            <Ionicons name="arrow-up-circle" size={20} color="#B45309" />
+            <View style={styles.flex}>
+              <Text style={styles.escalationNoticeTitle}>
+                {escalatedTickets.length} Escalated Ticket
+                {escalatedTickets.length > 1 ? 's' : ''} Pending Support Review
+              </Text>
+              <Text style={styles.escalationNoticeSub}>
+                Tap to inspect escalated complaints or share updates.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#B45309" />
+          </Pressable>
+        ) : null}
+
+        {/* Secondary Feature: ResolveAI Vision Image Analyzer */}
+        <View style={styles.secondaryCard}>
+          <View style={styles.secondaryBadge}>
+            <Ionicons name="camera-outline" size={13} color={COLORS.primary} />
+            <Text style={styles.secondaryBadgeText}>SECONDARY TOOL</Text>
+          </View>
+          <Text style={styles.secondaryTitle}>AI Image Analyzer</Text>
+          <Text style={styles.secondarySub}>
+            Need a quick visual check for visible error codes or exterior appliance damage? Use the secondary ResolveAI Vision analyzer without replacing your main complaint flow.
           </Text>
-          <View style={styles.intakeRow}>
-            <Pressable
-              onPress={handleUploadImage}
-              style={({ pressed }) => [styles.intakeBtn, pressed && { opacity: 0.82 }]}
-            >
-              <Ionicons name="images-outline" size={20} color={COLORS.primary} />
-              <Text style={styles.intakeText}>Choose Photo</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleCameraCapture}
-              style={({ pressed }) => [styles.intakeBtn, pressed && { opacity: 0.82 }]}
-            >
-              <Ionicons name="camera-outline" size={20} color={COLORS.cyan} />
-              <Text style={styles.intakeText}>Take Photo</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Recent Diagnosis Empty State */}
-        <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionHeading}>Recent Diagnoses</Text>
-            <Pressable onPress={() => navigation.navigate('History')}>
-              <Text style={styles.sectionLink}>View History</Text>
-            </Pressable>
-          </View>
-          <EmptyStateCard
-            compact
-            icon="document-text-outline"
-            title="No recent diagnoses yet"
-            description="Saved diagnosis summaries will appear here once inspection history sync is enabled."
-            actionLabel="Inspect Washing Machine"
-            onAction={() => navigation.navigate('WashingMachineUpload')}
-          />
-        </View>
-
-        {/* Nearby Repair Shops Empty State */}
-        <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionHeading}>Nearby Repair Shops</Text>
-            <Pressable onPress={() => navigation.navigate('Shops')}>
-              <Text style={styles.sectionLink}>Explore</Text>
-            </Pressable>
-          </View>
-          <EmptyStateCard
-            compact
-            icon="location-outline"
-            title="No repair shops available yet"
-            description="Verified service centers near you will appear once shop directory integration is live."
-          />
+          <Pressable
+            onPress={() =>
+              navigation.navigate('ApplianceInspection', {
+                applianceType: 'washing_machine',
+              })
+            }
+            style={({ pressed }) => [styles.secondaryBtn, pressed && { opacity: 0.86 }]}
+          >
+            <Ionicons name="scan-outline" size={17} color={COLORS.primary} />
+            <Text style={styles.secondaryBtnText}>Open AI Image Analyzer</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -218,10 +319,8 @@ export function DashboardScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -241,16 +340,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: COLORS.surfaceSubtle,
   },
-  logoutText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.slate,
-  },
-  scrollContent: {
-    padding: 18,
-    paddingBottom: 28,
-    gap: 18,
-  },
+  logoutText: { fontSize: 12, fontWeight: '700', color: COLORS.slate },
+  scrollContent: { padding: 18, paddingBottom: 30, gap: 16 },
   heroCard: {
     backgroundColor: UI.midnightBg,
     borderRadius: 20,
@@ -277,7 +368,7 @@ const styles = StyleSheet.create({
   },
   welcomeTitle: {
     marginTop: 12,
-    fontSize: 23,
+    fontSize: 22,
     fontWeight: '800',
     color: '#F8FAFC',
     letterSpacing: -0.3,
@@ -290,107 +381,149 @@ const styles = StyleSheet.create({
   },
   heroButtons: {
     marginTop: 16,
+    flexDirection: 'row',
+    gap: 10,
   },
   heroPrimaryBtn: {
+    flex: 1.25,
     height: 48,
     borderRadius: 14,
     backgroundColor: COLORS.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 7,
+  },
+  heroPrimaryText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+  heroSecondaryBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: UI.midnightSurface,
+    borderWidth: 1,
+    borderColor: UI.midnightBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  heroSecondaryText: { fontSize: 13.5, fontWeight: '700', color: '#E2E8F0' },
+  metricsRow: { flexDirection: 'row', gap: 10 },
+  metricCard: {
+    flex: 1,
+    ...UI.card,
+    ...UI.shadow,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+  metricValue: { fontSize: 20, fontWeight: '900', color: COLORS.navy },
+  metricLabel: {
+    marginTop: 2,
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.muted,
+    textAlign: 'center',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
   },
-  heroPrimaryText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  sectionBlock: {
-    gap: 10,
-  },
+  errorText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#B91C1C' },
+  sectionBlock: { gap: 10 },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionHeading: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.navy,
-  },
-  sectionLink: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  quickGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  actionCard: {
-    flex: 1,
+  sectionHeading: { fontSize: 16, fontWeight: '800', color: COLORS.navy },
+  sectionLink: { fontSize: 13, fontWeight: '700', color: COLORS.primary },
+  loadingCard: {
     ...UI.card,
-    ...UI.shadow,
-    padding: 15,
-  },
-  cardPressed: {
-    opacity: 0.88,
-  },
-  actionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionTitle: {
-    marginTop: 12,
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.navy,
-  },
-  actionSub: {
-    marginTop: 4,
-    fontSize: 12,
-    lineHeight: 17,
-    color: COLORS.muted,
-  },
-  card: {
-    ...UI.card,
-    ...UI.shadow,
-    padding: 18,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.navy,
-  },
-  cardSub: {
-    marginTop: 4,
-    fontSize: 13,
-    lineHeight: 18,
-    color: COLORS.muted,
-  },
-  intakeRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 14,
-  },
-  intakeBtn: {
-    flex: 1,
+    padding: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 10,
+  },
+  loadingLabel: { fontSize: 13, color: COLORS.muted, fontWeight: '600' },
+  ticketList: { gap: 10 },
+  ticketCard: { ...UI.card, ...UI.shadow, padding: 15, gap: 6 },
+  ticketTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
-    height: 46,
-    borderRadius: 13,
-    backgroundColor: COLORS.background,
+  },
+  ticketCode: { fontSize: 12.5, fontWeight: '800', color: COLORS.primary },
+  ticketBadges: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  repeatChip: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: '#F3E8FF',
+  },
+  repeatChipText: { fontSize: 10, fontWeight: '800', color: '#6B21A8' },
+  statusChip: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  statusChipText: { fontSize: 10.5, fontWeight: '800' },
+  ticketAppliance: { fontSize: 14, fontWeight: '800', color: COLORS.navy },
+  ticketSummary: { fontSize: 12.5, lineHeight: 18, color: COLORS.slate },
+  aiPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  aiPreviewText: { fontSize: 11.5, fontWeight: '700', color: COLORS.primary },
+  escalationNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: '#FDE68A',
   },
-  intakeText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: COLORS.navy,
+  escalationNoticeTitle: { fontSize: 13, fontWeight: '800', color: '#92400E' },
+  escalationNoticeSub: { fontSize: 11.5, color: '#B45309', marginTop: 1 },
+  secondaryCard: {
+    ...UI.card,
+    padding: 16,
+    borderStyle: 'dashed',
+    backgroundColor: '#F8FAFC',
+    gap: 8,
   },
+  secondaryBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: COLORS.primaryLight,
+  },
+  secondaryBadgeText: { fontSize: 10, fontWeight: '800', color: COLORS.primary },
+  secondaryTitle: { fontSize: 15, fontWeight: '800', color: COLORS.navy },
+  secondarySub: { fontSize: 12.5, lineHeight: 18, color: COLORS.muted },
+  secondaryBtn: {
+    marginTop: 4,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  secondaryBtnText: { fontSize: 13, fontWeight: '800', color: COLORS.primary },
 });

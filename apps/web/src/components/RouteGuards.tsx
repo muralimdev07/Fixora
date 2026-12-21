@@ -37,6 +37,12 @@ export function PublicAuthRoute() {
   }
 
   if (user) {
+    if (user.role === 'admin' || user.role === 'shop_owner') {
+      return <Navigate to="/admin" replace />;
+    }
+    if (user.role === 'technician') {
+      return <Navigate to="/technician" replace />;
+    }
     return <Navigate to="/dashboard" replace />;
   }
 

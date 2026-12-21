@@ -6,6 +6,10 @@ import { env } from './env.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATION_PATH = path.resolve(__dirname, '../../sql/001_create_users_table.sql');
+const RESOLVEAI_MIGRATION_PATH = path.resolve(
+  __dirname,
+  '../../sql/002_create_resolveai_tables.sql'
+);
 
 export const pool = mysql.createPool({
   host: env.db.host,
@@ -20,6 +24,7 @@ export const pool = mysql.createPool({
 
 export const schemaCapabilities = {
   hasRoleColumn: true,
+  hasPhoneColumn: false,
 };
 
 /**
@@ -53,6 +58,38 @@ export async function initDatabase() {
     const [columnRows] = await connection.query('SHOW COLUMNS FROM users');
     const columnNames = columnRows.map((col) => String(col.Field).toLowerCase());
     schemaCapabilities.hasRoleColumn = columnNames.includes('role');
+
+    const roleCol = columnRows.find((col) => String(col.Field).toLowerCase() === 'role');
+    if (roleCol && typeof roleCol.Type === 'string' && !roleCol.Type.includes("'technician'")) {
+      await connection.query(
+        "ALTER TABLE users MODIFY COLUMN role ENUM('customer', 'shop_owner', 'technician', 'admin') NOT NULL DEFAULT 'customer'"
+      );
+      console.log('[DB] Extended "users.role" enum with "technician" role.');
+    }
+
+    if (!columnNames.includes('phone')) {
+      await connection.query(
+        'ALTER TABLE users ADD COLUMN phone VARCHAR(40) NULL AFTER email'
+      );
+      console.log('[DB] Added "phone" column to "users" table.');
+      schemaCapabilities.hasPhoneColumn = true;
+    } else {
+      schemaCapabilities.hasPhoneColumn = true;
+    }
+
+    const resolveSql = await fs.readFile(RESOLVEAI_MIGRATION_PATH, 'utf8');
+    const cleanedSql = resolveSql
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+    const statements = cleanedSql
+      .split(/;\s*(?:\r?\n|$)/)
+      .map((stmt) => stmt.trim())
+      .filter((stmt) => stmt.length > 0);
+
+    for (const statement of statements) {
+      await connection.query(statement);
+    }
 
     console.log('[DB] "users" columns:', columnNames.join(', '));
   } finally {

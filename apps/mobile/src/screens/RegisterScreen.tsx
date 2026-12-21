@@ -22,8 +22,6 @@ import {
   validatePassword,
 } from '@fixora/shared';
 import { BrandLogo } from '@/components/BrandLogo';
-import { FirebaseSetupNotice } from '@/components/FirebaseSetupNotice';
-import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { useAuth } from '@/context/AuthContext';
 import type { AuthStackParamList } from '@/navigation/types';
 import { UI } from '@/theme/ui';
@@ -31,10 +29,11 @@ import { UI } from '@/theme/ui';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export function RegisterScreen({ navigation }: Props) {
-  const { registerWithEmail } = useAuth();
+  const { registerCustomer } = useAuth();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -57,6 +56,12 @@ export function RegisterScreen({ navigation }: Props) {
       return;
     }
 
+    const cleanPhone = phone.trim();
+    if (cleanPhone.length < 7) {
+      setError('Please enter a valid phone number.');
+      return;
+    }
+
     const passwordCheck = validatePassword(password, 8);
     if (!passwordCheck.valid) {
       setError(passwordCheck.error || 'Invalid password.');
@@ -71,9 +76,14 @@ export function RegisterScreen({ navigation }: Props) {
 
     setSubmitting(true);
     try {
-      await registerWithEmail(fullName, email, password);
+      await registerCustomer({
+        fullName,
+        email,
+        phone: cleanPhone,
+        password,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create account.');
+      setError(err instanceof Error ? err.message : 'Unable to create customer account.');
     } finally {
       setSubmitting(false);
     }
@@ -93,25 +103,24 @@ export function RegisterScreen({ navigation }: Props) {
         >
           <View style={styles.headerRow}>
             <BrandLogo showTagline compact />
-            <Pressable
-              style={styles.backChip}
-              onPress={() => navigation.navigate('Landing')}
-            >
-              <Ionicons name="home-outline" size={14} color={COLORS.primary} />
-              <Text style={styles.backChipText}>Welcome</Text>
+            <Pressable style={styles.backChip} onPress={() => navigation.goBack()}>
+              <Ionicons name="arrow-back" size={14} color={COLORS.primary} />
+              <Text style={styles.backChipText}>Back</Text>
             </Pressable>
           </View>
 
           <View style={styles.heroBlock}>
-            <Text style={styles.title}>Create your account</Text>
+            <View style={styles.rolePill}>
+              <Ionicons name="person-add-outline" size={12} color={COLORS.primary} />
+              <Text style={styles.rolePillText}>CUSTOMER SIGN UP</Text>
+            </View>
+            <Text style={styles.title}>Create Customer Account</Text>
             <Text style={styles.subtitle}>
-              Start diagnosing appliance issues visually with FIXORA AI.
+              Join ResolveAI to submit product queries, get AI guidance, and track support tickets.
             </Text>
           </View>
 
           <View style={styles.card}>
-            <FirebaseSetupNotice />
-
             {error ? (
               <View style={styles.errorBox}>
                 <Ionicons name="alert-circle" size={16} color={COLORS.danger} />
@@ -119,32 +128,22 @@ export function RegisterScreen({ navigation }: Props) {
               </View>
             ) : null}
 
-            <Text style={styles.label}>Full name</Text>
+            <Text style={styles.label}>Full Name</Text>
             <View style={styles.inputWrap}>
-              <Ionicons
-                name="person-outline"
-                size={18}
-                color={COLORS.muted}
-                style={styles.inputIcon}
-              />
+              <Ionicons name="person-outline" size={18} color={COLORS.muted} style={styles.inputIcon} />
               <TextInput
                 value={fullName}
                 onChangeText={setFullName}
-                placeholder="Enter your full name"
+                placeholder="Alex Morgan"
                 placeholderTextColor="#94A3B8"
-                autoCapitalize="words"
+                autoComplete="name"
                 style={styles.input}
               />
             </View>
 
-            <Text style={[styles.label, styles.fieldSpacing]}>Email address</Text>
+            <Text style={styles.label}>Email</Text>
             <View style={styles.inputWrap}>
-              <Ionicons
-                name="mail-outline"
-                size={18}
-                color={COLORS.muted}
-                style={styles.inputIcon}
-              />
+              <Ionicons name="mail-outline" size={18} color={COLORS.muted} style={styles.inputIcon} />
               <TextInput
                 value={email}
                 onChangeText={setEmail}
@@ -157,14 +156,23 @@ export function RegisterScreen({ navigation }: Props) {
               />
             </View>
 
-            <Text style={[styles.label, styles.fieldSpacing]}>Password</Text>
+            <Text style={styles.label}>Phone Number</Text>
             <View style={styles.inputWrap}>
-              <Ionicons
-                name="lock-closed-outline"
-                size={18}
-                color={COLORS.muted}
-                style={styles.inputIcon}
+              <Ionicons name="call-outline" size={18} color={COLORS.muted} style={styles.inputIcon} />
+              <TextInput
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="+91 98765 43210"
+                placeholderTextColor="#94A3B8"
+                keyboardType="phone-pad"
+                autoComplete="tel"
+                style={styles.input}
               />
+            </View>
+
+            <Text style={styles.label}>Password</Text>
+            <View style={styles.inputWrap}>
+              <Ionicons name="lock-closed-outline" size={18} color={COLORS.muted} style={styles.inputIcon} />
               <TextInput
                 value={password}
                 onChangeText={setPassword}
@@ -187,14 +195,9 @@ export function RegisterScreen({ navigation }: Props) {
               </Pressable>
             </View>
 
-            <Text style={[styles.label, styles.fieldSpacing]}>Confirm password</Text>
+            <Text style={styles.label}>Confirm Password</Text>
             <View style={styles.inputWrap}>
-              <Ionicons
-                name="shield-checkmark-outline"
-                size={18}
-                color={COLORS.muted}
-                style={styles.inputIcon}
-              />
+              <Ionicons name="lock-closed-outline" size={18} color={COLORS.muted} style={styles.inputIcon} />
               <TextInput
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
@@ -221,7 +224,7 @@ export function RegisterScreen({ navigation }: Props) {
               style={({ pressed }) => [
                 styles.primaryBtn,
                 submitting && styles.primaryBtnDisabled,
-                pressed && !submitting && styles.primaryBtnPressed,
+                pressed && !submitting && { opacity: 0.9 },
               ]}
               onPress={handleRegister}
               disabled={submitting}
@@ -230,29 +233,17 @@ export function RegisterScreen({ navigation }: Props) {
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <>
-                  <Text style={styles.primaryBtnText}>Create Account</Text>
+                  <Text style={styles.primaryBtnText}>Create Customer Account</Text>
                   <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
                 </>
               )}
             </Pressable>
-
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>or</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <GoogleSignInButton
-              label="Sign up with Google"
-              onError={setError}
-              disabled
-            />
           </View>
 
           <View style={styles.footerRow}>
-            <Text style={styles.footerPrompt}>Already have an account? </Text>
-            <Pressable onPress={() => navigation.navigate('Login')}>
-              <Text style={styles.footerLink}>Sign in</Text>
+            <Text style={styles.footerPrompt}>Already registered as Customer? </Text>
+            <Pressable onPress={() => navigation.replace('Login')}>
+              <Text style={styles.footerLink}>Customer Sign In</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -262,25 +253,14 @@ export function RegisterScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 28,
-    justifyContent: 'center',
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
+  scrollContent: { flexGrow: 1, padding: 20, paddingBottom: 32 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   backChip: {
     flexDirection: 'row',
@@ -290,86 +270,53 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: COLORS.primaryLight,
-    borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
   },
-  backChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
+  backChipText: { fontSize: 12.5, fontWeight: '700', color: COLORS.primary },
+  heroBlock: { marginBottom: 16 },
+  rolePill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: COLORS.primaryLight,
+    marginBottom: 8,
   },
-  heroBlock: {
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 25,
-    fontWeight: '800',
-    color: COLORS.navy,
-    letterSpacing: -0.4,
-  },
-  subtitle: {
-    marginTop: 6,
-    fontSize: 14,
-    lineHeight: 20,
-    color: COLORS.muted,
-  },
-  card: {
-    ...UI.card,
-    ...UI.shadow,
-    padding: 20,
-  },
+  rolePillText: { fontSize: 10.5, fontWeight: '800', color: COLORS.primary },
+  title: { fontSize: 23, fontWeight: '800', color: COLORS.navy, letterSpacing: -0.4 },
+  subtitle: { marginTop: 4, fontSize: 13.5, lineHeight: 19, color: COLORS.muted },
+  card: { ...UI.card, ...UI.shadow, padding: 20 },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    padding: 12,
     borderRadius: 12,
-    backgroundColor: COLORS.dangerTint,
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
     borderColor: '#FECACA',
     marginBottom: 14,
   },
-  errorText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#991B1B',
-    fontWeight: '600',
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.slate,
-    marginBottom: 7,
-  },
-  fieldSpacing: {
-    marginTop: 13,
-  },
+  errorText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: COLORS.danger },
+  label: { fontSize: 12.5, fontWeight: '700', color: COLORS.slate, marginBottom: 6 },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 50,
-    borderRadius: 14,
+    height: 48,
+    borderRadius: 13,
     borderWidth: 1,
     borderColor: COLORS.border,
-    backgroundColor: COLORS.background,
-    paddingHorizontal: 13,
+    backgroundColor: '#F8FAFC',
+    marginBottom: 12,
+    paddingHorizontal: 12,
   },
-  inputIcon: {
-    marginRight: 10,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: COLORS.navy,
-    paddingVertical: 10,
-  },
-  eyeButton: {
-    paddingLeft: 8,
-  },
+  inputIcon: { marginRight: 9 },
+  input: { flex: 1, fontSize: 14.5, color: COLORS.navy },
+  eyeButton: { padding: 4 },
   primaryBtn: {
-    marginTop: 20,
+    marginTop: 6,
     height: 50,
     borderRadius: 14,
     backgroundColor: COLORS.primary,
@@ -378,47 +325,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  primaryBtnDisabled: {
-    opacity: 0.72,
-  },
-  primaryBtnPressed: {
-    backgroundColor: COLORS.primaryHover,
-  },
-  primaryBtnText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginVertical: 16,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-  dividerText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
-    textTransform: 'uppercase',
-  },
+  primaryBtnDisabled: { opacity: 0.7 },
+  primaryBtnText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
   footerRow: {
-    marginTop: 20,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 20,
   },
-  footerPrompt: {
-    fontSize: 14,
-    color: COLORS.muted,
-  },
-  footerLink: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.primary,
-  },
+  footerPrompt: { fontSize: 13.5, color: COLORS.muted },
+  footerLink: { fontSize: 13.5, fontWeight: '800', color: COLORS.primary },
 });

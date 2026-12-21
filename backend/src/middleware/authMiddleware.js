@@ -39,3 +39,16 @@ export function requireAuth(req, res, next) {
     });
   }
 }
+
+export function requireRole(...allowedRoles) {
+  const normalizedAllowed = new Set(allowedRoles.map((r) => String(r).toLowerCase()));
+  return (req, res, next) => {
+    const role = String(req.auth?.role || 'customer').toLowerCase();
+    if (!normalizedAllowed.has(role)) {
+      return res.status(403).json({
+        message: `Access denied. Required role: ${Array.from(normalizedAllowed).join(' or ')}.`,
+      });
+    }
+    return next();
+  };
+}

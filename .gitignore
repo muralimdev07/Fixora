@@ -20,3 +20,12 @@ yarn-debug.log*
 yarn-error.log*
 .DS_Store
 Thumbs.db
+*.tsbuildinfo
+
+# Python AI Service & Vector DB runtime data
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+ai-service/chroma_data/

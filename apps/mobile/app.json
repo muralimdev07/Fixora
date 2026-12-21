@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "FIXORA AI",
+    "name": "ResolveAI",
     "slug": "fixora-ai",
-    "scheme": "fixoraai",
+    "scheme": "resolveai",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -15,17 +15,26 @@
       "package": "ai.fixora.customer",
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.READ_MEDIA_IMAGES"
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
+      "./plugins/withCleartextTraffic",
       [
         "expo-image-picker",
         {
           "photosPermission": "FIXORA AI needs photo library access so you can upload appliance images for fault diagnosis.",
           "cameraPermission": "FIXORA AI needs camera access so you can capture appliance photos for fault diagnosis."
         }
-      ]
-    ]
+      ],
+      "expo-av"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "4368d2bb-c711-4ca2-8a8f-e17321519760"
+      }
+    },
+    "owner": "muthaiyamuralis-team"
   }
 }

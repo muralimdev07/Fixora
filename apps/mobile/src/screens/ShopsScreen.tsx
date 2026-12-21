@@ -28,7 +28,7 @@ export function ShopsScreen() {
         <View style={styles.noteCard}>
           <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.primary} />
           <Text style={styles.noteText}>
-            FIXORA AI only displays verified service providers—no unverified or sample listings are shown.
+            ResolveAI only displays verified service providers—no unverified or sample listings are shown.
           </Text>
         </View>
       </ScrollView>

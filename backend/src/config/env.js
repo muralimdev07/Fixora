@@ -31,5 +31,8 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+  geminiFallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite',
+  aiServiceUrl: process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001',
+  adminInviteCode: process.env.ADMIN_INVITE_CODE || '',
 };

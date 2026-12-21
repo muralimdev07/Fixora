@@ -23,7 +23,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
           <div className="mt-14 max-w-md">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 ring-1 ring-cyan-400/20">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Customer Diagnostic Portal
+              Agentic Support Platform
             </span>
             <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white">
               {BRAND.headline}
@@ -37,15 +37,15 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
         <div className="space-y-3 border-t border-slate-800 pt-6 text-sm text-slate-300">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-cyan-400" />
-            <span>Visual appliance fault identification &amp; safety checks</span>
+            <span>5-agent LangGraph triage, duplicate detection &amp; escalation</span>
           </div>
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-cyan-400" />
-            <span>Saved diagnosis timeline across web &amp; mobile</span>
+            <span>ChromaDB RAG troubleshooting backed by appliance manuals</span>
           </div>
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-cyan-400" />
-            <span>Verified nearby repair shop discovery</span>
+            <span>Dedicated Customer, Admin &amp; Technician portals</span>
           </div>
         </div>
       </aside>

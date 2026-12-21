@@ -13,45 +13,91 @@ function normalizeRegisterBody(req, _res, next) {
   next();
 }
 
+const registerValidationRules = [
+  body('fullName')
+    .trim()
+    .notEmpty()
+    .withMessage('Full name is required.')
+    .isLength({ min: 2, max: 120 })
+    .withMessage('Full name must be between 2 and 120 characters.'),
+  body('email')
+    .trim()
+    .notEmpty()
+    .withMessage('Email address is required.')
+    .isEmail()
+    .withMessage('Please enter a valid email address.')
+    .isLength({ max: 255 })
+    .withMessage('Email address is too long.'),
+  body('password')
+    .notEmpty()
+    .withMessage('Password is required.')
+    .isLength({ min: 8, max: 128 })
+    .withMessage('Password must be at least 8 characters long.'),
+];
+
+const loginValidationRules = [
+  body('email')
+    .trim()
+    .notEmpty()
+    .withMessage('Email address is required.')
+    .isEmail()
+    .withMessage('Please enter a valid email address.'),
+  body('password').notEmpty().withMessage('Password is required.'),
+];
+
 router.post(
   '/register',
   normalizeRegisterBody,
-  [
-    body('fullName')
-      .trim()
-      .notEmpty()
-      .withMessage('Full name is required.')
-      .isLength({ min: 2, max: 120 })
-      .withMessage('Full name must be between 2 and 120 characters.'),
-    body('email')
-      .trim()
-      .notEmpty()
-      .withMessage('Email address is required.')
-      .isEmail()
-      .withMessage('Please enter a valid email address.')
-      .isLength({ max: 255 })
-      .withMessage('Email address is too long.'),
-    body('password')
-      .notEmpty()
-      .withMessage('Password is required.')
-      .isLength({ min: 8, max: 128 })
-      .withMessage('Password must be at least 8 characters long.'),
-  ],
+  registerValidationRules,
   validateRequest,
   register
 );
 
 router.post(
-  '/login',
-  [
-    body('email')
-      .trim()
-      .notEmpty()
-      .withMessage('Email address is required.')
-      .isEmail()
-      .withMessage('Please enter a valid email address.'),
-    body('password').notEmpty().withMessage('Password is required.'),
-  ],
+  '/customer/register',
+  normalizeRegisterBody,
+  (req, _res, next) => {
+    req.body.role = 'customer';
+    next();
+  },
+  registerValidationRules,
+  validateRequest,
+  register
+);
+
+router.post(
+  '/technician/register',
+  normalizeRegisterBody,
+  (req, _res, next) => {
+    req.body.role = 'technician';
+    req.requireTechnicianProfile = true;
+    next();
+  },
+  registerValidationRules,
+  validateRequest,
+  register
+);
+
+router.post('/login', loginValidationRules, validateRequest, login);
+
+router.post(
+  '/customer/login',
+  (req, _res, next) => {
+    req.body.expectedRole = 'customer';
+    next();
+  },
+  loginValidationRules,
+  validateRequest,
+  login
+);
+
+router.post(
+  '/technician/login',
+  (req, _res, next) => {
+    req.body.expectedRole = 'technician';
+    next();
+  },
+  loginValidationRules,
   validateRequest,
   login
 );

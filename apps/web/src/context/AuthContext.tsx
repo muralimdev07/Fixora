@@ -1,174 +1,143 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import {
-  browserLocalPersistence,
-  browserSessionPersistence,
-  createUserWithEmailAndPassword,
-  getRedirectResult,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  setPersistence,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut,
-  updateProfile,
-  type User,
-} from 'firebase/auth';
-import { mapFirebaseAuthError, type CustomerProfile } from '@fixora/shared';
-import {
-  firebaseAuth,
-  googleAuthProvider,
-  isFirebaseConfigured,
-  missingFirebaseVars,
-} from '@/lib/firebase';
+import type { CustomerProfile } from '@fixora/shared';
+import { webApi, type BackendUser } from '@/lib/api';
+
+const TOKEN_STORAGE_KEY = 'resolveai_jwt_token';
 
 interface AuthContextValue {
   user: CustomerProfile | null;
+  token: string | null;
   loading: boolean;
-  isConfigured: boolean;
-  missingConfigVars: string[];
   loginWithEmail: (email: string, password: string, rememberMe: boolean) => Promise<void>;
-  registerWithEmail: (fullName: string, email: string, password: string) => Promise<void>;
-  loginWithGoogle: (rememberMe?: boolean) => Promise<void>;
-  resetPassword: (email: string) => Promise<void>;
+  registerWithEmail: (
+    fullName: string,
+    email: string,
+    password: string,
+    role?: 'customer' | 'technician' | 'admin',
+    adminInviteCode?: string
+  ) => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function mapFirebaseUser(firebaseUser: User): CustomerProfile {
+function mapBackendUser(u: BackendUser): CustomerProfile {
   return {
-    uid: firebaseUser.uid,
-    email: firebaseUser.email,
-    displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Customer',
-    photoURL: firebaseUser.photoURL,
-    providerId: firebaseUser.providerData[0]?.providerId || 'password',
-    role: 'customer',
-    emailVerified: firebaseUser.emailVerified,
+    uid: String(u.id),
+    email: u.email,
+    displayName: u.fullName,
+    photoURL: null,
+    providerId: 'mysql-jwt',
+    role: u.role || 'customer',
+    emailVerified: true,
   };
 }
 
-function assertConfigured(): void {
-  if (!isFirebaseConfigured || !firebaseAuth) {
-    throw {
-      code: 'auth/missing-config',
-      message: `Firebase configuration missing (${missingFirebaseVars.join(', ')}). Check apps/web/.env.example.`,
-    };
+function readStoredToken(): string | null {
+  return (
+    window.localStorage.getItem(TOKEN_STORAGE_KEY) ||
+    window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
+  );
+}
+
+function saveStoredToken(token: string, rememberMe: boolean): void {
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  if (rememberMe) {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
   }
+}
+
+function clearStoredToken(): void {
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<CustomerProfile | null>(null);
+  const [token, setToken] = useState<string | null>(() => readStoredToken());
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !firebaseAuth) {
+    let active = true;
+    const existingToken = readStoredToken();
+    if (!existingToken) {
       setLoading(false);
       return;
     }
 
-    let isMounted = true;
-
-    getRedirectResult(firebaseAuth).catch(() => {
-      // Redirect errors are surfaced during login flows if initiated there.
-    });
-
-    const unsubscribe = onAuthStateChanged(firebaseAuth, (firebaseUser) => {
-      if (!isMounted) return;
-      setUser(firebaseUser ? mapFirebaseUser(firebaseUser) : null);
-      setLoading(false);
-    });
+    webApi
+      .me(existingToken)
+      .then(({ user: backendUser }) => {
+        if (!active) return;
+        setUser(mapBackendUser(backendUser));
+        setToken(existingToken);
+      })
+      .catch(() => {
+        if (!active) return;
+        clearStoredToken();
+        setUser(null);
+        setToken(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
-      isMounted = false;
-      unsubscribe();
+      active = false;
     };
   }, []);
 
-  const loginWithEmail = async (email: string, password: string, rememberMe: boolean) => {
-    assertConfigured();
-    try {
-      await setPersistence(
-        firebaseAuth!,
-        rememberMe ? browserLocalPersistence : browserSessionPersistence
-      );
-      await signInWithEmailAndPassword(firebaseAuth!, email.trim(), password);
-    } catch (error) {
-      throw new Error(mapFirebaseAuthError(error));
-    }
+  const loginWithEmail = async (
+    email: string,
+    password: string,
+    rememberMe: boolean
+  ) => {
+    const res = await webApi.login({
+      email: email.trim(),
+      password,
+      rememberMe,
+    });
+    saveStoredToken(res.token, rememberMe);
+    setToken(res.token);
+    setUser(mapBackendUser(res.user));
   };
 
-  const registerWithEmail = async (fullName: string, email: string, password: string) => {
-    assertConfigured();
-    try {
-      await setPersistence(firebaseAuth!, browserLocalPersistence);
-      const credential = await createUserWithEmailAndPassword(
-        firebaseAuth!,
-        email.trim(),
-        password
-      );
-      await updateProfile(credential.user, {
-        displayName: fullName.trim(),
-      });
-      setUser(
-        mapFirebaseUser({
-          ...credential.user,
-          displayName: fullName.trim(),
-        } as User)
-      );
-    } catch (error) {
-      throw new Error(mapFirebaseAuthError(error));
-    }
-  };
-
-  const loginWithGoogle = async (rememberMe = true) => {
-    assertConfigured();
-    if (!googleAuthProvider) {
-      throw new Error('Google Auth Provider is not initialized.');
-    }
-
-    try {
-      await setPersistence(
-        firebaseAuth!,
-        rememberMe ? browserLocalPersistence : browserSessionPersistence
-      );
-      await signInWithPopup(firebaseAuth!, googleAuthProvider);
-    } catch (error) {
-      const code =
-        error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
-      if (code === 'auth/popup-blocked') {
-        await signInWithRedirect(firebaseAuth!, googleAuthProvider);
-        return;
-      }
-      throw new Error(mapFirebaseAuthError(error));
-    }
-  };
-
-  const resetPassword = async (email: string) => {
-    assertConfigured();
-    try {
-      await sendPasswordResetEmail(firebaseAuth!, email.trim());
-    } catch (error) {
-      throw new Error(mapFirebaseAuthError(error));
-    }
+  const registerWithEmail = async (
+    fullName: string,
+    email: string,
+    password: string,
+    role: 'customer' | 'technician' | 'admin' = 'customer',
+    adminInviteCode?: string
+  ) => {
+    const res = await webApi.register({
+      fullName: fullName.trim(),
+      email: email.trim(),
+      password,
+      role,
+      adminInviteCode,
+    });
+    saveStoredToken(res.token, true);
+    setToken(res.token);
+    setUser(mapBackendUser(res.user));
   };
 
   const logout = async () => {
-    if (!firebaseAuth) return;
-    await signOut(firebaseAuth);
+    clearStoredToken();
+    setToken(null);
+    setUser(null);
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        token,
         loading,
-        isConfigured: isFirebaseConfigured,
-        missingConfigVars: missingFirebaseVars,
         loginWithEmail,
         registerWithEmail,
-        loginWithGoogle,
-        resetPassword,
         logout,
       }}
     >
@@ -180,7 +149,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {
-    throw new Error('useAuth must be used within an AuthProvider.');
+    throw new Error('useAuth must be used inside an AuthProvider');
   }
   return ctx;
 }

@@ -1,0 +1,102 @@
+[
+  {
+    "doc_slug": "wm-samsung-error-codes-v1",
+    "title": "Samsung Front-Load & Top-Load Washer Error Code Reference (4C/4E, 5C/5E, UE, DC)",
+    "appliance_type": "washing_machine",
+    "brand": "Samsung",
+    "model": "EcoBubble / Front-Load & Top-Load Series",
+    "category": "error_code",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — Samsung Washer Support Guide",
+    "content": "Samsung Washing Machine Error Codes:\n- 4C / 4E (Water Supply Error): Insufficient or blocked cold/hot inlet water. Safe checks: Verify both supply taps are fully open, inspect the inlet hose for kinks or freezing, turn off taps, unplug washer, and rinse the small mesh debris screen inside the water inlet valve.\n- 5C / 5E (Drain Error): Water is not draining within the expected cycle timeout. Safe checks: Unplug washer, place a shallow tray and towel beneath the lower right service flap, unscrew the emergency drain tube plug first to release standing water, then clean coins, lint, and buttons from the debris pump filter and confirm the drain hose is not kinked or mounted too high.\n- UE / UB (Unbalanced Load): Laundry bunched on one side of the drum. Pause cycle, redistribute heavy items such as blankets evenly, and check that all four leveling feet sit firmly on the floor.\n- dC / dE (Door Lock Error): Door or lid is not closed securely. Check that laundry is not pinched in the rubber gasket and press firmly until latched. If latch damage or repeated dE occurs after reset, book an authorized technician."
+  },
+  {
+    "doc_slug": "wm-lg-troubleshooting-manual-v1",
+    "title": "LG Direct Drive Washing Machine Troubleshooting & Maintenance Manual (OE, IE, UE, LE)",
+    "appliance_type": "washing_machine",
+    "brand": "LG",
+    "model": "Direct Drive / Front-Load Series",
+    "category": "manual",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — LG Washer Owner Support Manual",
+    "content": "LG Washing Machine Diagnostics & Care:\n- IE Error (Inlet Timeout): Check household water pressure, open supply faucets completely, and inspect inlet hose filters after disconnecting power.\n- OE Error (Drain Outlet Timeout): Drain filter clogged or drain hose kinked/elevated above 100 cm. Disconnect power, drain residual water through the small black drain hose, clean the coin trap filter monthly, and verify clear wall standpipe flow.\n- Door Gasket & Leak Prevention: Wipe moisture from the gray rubber door boot after each wash and inspect for hairpins, cracks, or tears. A torn door boot causes front floor leaks and requires gasket replacement by a technician.\n- LE (Motor Locked / Overload): Often caused by overloaded drum or heavy wet bedding. Unplug for 15 minutes, reduce load size, and run Rinse+Spin. Repeated LE errors or burning smell must be escalated immediately to a certified technician—do not open the rear motor housing."
+  },
+  {
+    "doc_slug": "wm-bosch-whirlpool-drain-vibration-v1",
+    "title": "Bosch & Whirlpool Washer Drain, Vibration & Safety Care Guide (E18, F21, F02)",
+    "appliance_type": "washing_machine",
+    "brand": "Bosch",
+    "model": "Serie 4 / Serie 6 / Whirlpool Front-Load",
+    "category": "troubleshooting",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — Bosch & Whirlpool Washer Guide",
+    "content": "Bosch E18 / Whirlpool F21 / F02 Long Drain Fault:\n1. Safety first: Switch off wall breaker or unplug washer and shut inlet valves before checking the lower service flap.\n2. Drain standing water slowly through the small service hose, then twist out the pump cover to remove lint, hairpins, or coins.\n3. Check that the drain hose loop sits 60–90 cm above floor level without crimps.\nVibration / Excessive Knocking:\n- Verify transit bolts were removed on new installations.\n- Level adjustable feet and lock the locknuts.\n- If loud metallic banging or screeching continues even with an empty gentle spin, discontinue use to protect drum spider/bearings and escalate to technician inspection.\nElectrical Safety Boundary:\n- Any water pooling near power cords, tripped RCD/GFCI breakers, smoke, or burning odor requires immediate power isolation at the wall breaker and technician service."
+  },
+  {
+    "doc_slug": "ref-samsung-lg-cooling-frost-guide-v1",
+    "title": "Samsung & LG Refrigerator Cooling, Frost Buildup & Gasket Guide",
+    "appliance_type": "refrigerator",
+    "brand": "Samsung",
+    "model": "Digital Inverter / Twin Cooling / Double-Door",
+    "category": "troubleshooting",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — Refrigerator Cooling & Frost Guide",
+    "content": "Refrigerator Not Cooling Properly or Fresh Food Warm While Freezer Is Cold:\n1. Check thermostat settings (recommended: 3°C fresh food, -19°C freezer) and ensure air vents inside the back wall are not blocked by tightly packed containers.\n2. Inspect Door Gasket Seal: Hold a sheet of paper against the closed door gasket. If the paper slides out easily or the rubber seal is torn, cracked, or dirty, clean the gasket with warm mild soap or schedule seal replacement.\n3. Frost or Ice Buildup on Back Evaporator Panel: Excessive ice blocks fan airflow into the fresh food section. Safety rule: Unplug the refrigerator and allow natural defrosting for 8–12 hours with towels below. NEVER use knives, screwdrivers, or sharp tools to chip ice—puncturing aluminum evaporator coils releases hazardous pressurized refrigerant and voids sealed-system warranty.\n4. Condenser Coil Dusting: Unplug unit and gently vacuum dust from rear or bottom condenser grilles every 6 months."
+  },
+  {
+    "doc_slug": "ref-whirlpool-error-leakage-guide-v1",
+    "title": "Whirlpool Refrigerator Water Leakage, Defrost Drain & Power Diagnostics",
+    "appliance_type": "refrigerator",
+    "brand": "Whirlpool",
+    "model": "IntelliFresh / Frost-Free Series",
+    "category": "maintenance",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — Whirlpool Refrigerator Maintenance Manual",
+    "content": "Whirlpool Refrigerator Interior or Floor Water Leakage:\n- Cause A: Clogged defrost drain hole inside the fresh-food or freezer rear trough causes meltwater to overflow into crisper drawers and onto the kitchen floor. Safe maintenance: Unplug the unit, clear visible food debris from the drain trough, and flush gently with warm water using a turkey baster.\n- Cause B: Overflowing or cracked rear drip pan above the compressor, or loose dispenser water line behind the unit.\nCompressor Clicking / Won't Cool:\n- Wait 5 minutes after a power outage before restarting so compressor head pressure equalizes.\n- Ensure dedicated grounded wall outlet (avoid overloaded extension cords).\n- Do not attempt to open sealed compressor relays or refrigerant lines; escalate repeated clicking or warm compartment faults to certified refrigeration service."
+  },
+  {
+    "doc_slug": "ac-lg-daikin-voltas-errors-cooling-v1",
+    "title": "Split & Inverter Air Conditioner Cooling, Icing, Dripping & Error Codes (CH05, E1, E6, F3)",
+    "appliance_type": "air_conditioner",
+    "brand": "LG",
+    "model": "Dual Inverter / Daikin / Voltas Split AC",
+    "category": "error_code",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — HVAC & Split AC Troubleshooting Reference",
+    "content": "Split AC Common Faults & Safe Customer Checks:\n1. Water Dripping from Indoor Unit: Commonly caused by clogged condensate drain line or dirty mesh air filters causing coil freeze-thaw drip. Safe action: Switch off AC at main breaker, remove and wash the front indoor mesh filters with lukewarm water, dry completely before reinstalling. Check outdoor drain pipe tip for mud/insect blockage.\n2. Ice Formation on Indoor Coils or Copper Lines: Often caused by severely clogged air filters, blocked blower airflow, or low refrigerant charge. Turn unit to Fan Only or switch off to thaw safely. If coils refreeze after cleaning filters, schedule an HVAC technician for refrigerant leak check—never tamper with copper flare nuts or refrigerant valves.\n3. Common Error Codes: LG CH05 / Voltas E6 / Daikin Communication Faults indicate indoor-outdoor signal interruption or power surge; power cycle at main MCB for 3 minutes. Persistent communication errors, burnt odors, or outdoor fan failure require certified HVAC technician escalation."
+  },
+  {
+    "doc_slug": "mw-samsung-lg-heating-sparking-v1",
+    "title": "Microwave Oven Safety, Sparking, Turntable & Control Error Guide (SE, E-01, Not Heating)",
+    "appliance_type": "microwave",
+    "brand": "Samsung",
+    "model": "Solo / Grill / Convection Microwave Series",
+    "category": "troubleshooting",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — Microwave Safety & Troubleshooting Manual",
+    "content": "CRITICAL HIGH-VOLTAGE SAFETY WARNING FOR MICROWAVES:\nMicrowave ovens contain high-voltage capacitors capable of holding lethal electrical charge even when unplugged. Customers MUST NEVER open the outer cabinet, touch internal magnetron parts, or bypass door safety interlock switches.\nSafe External Checks:\n1. Sparking / Arcing Inside Cavity: Immediately stop the microwave. Check for metallic foil, gold-rimmed plates, twist ties, or food splatter baked onto the rectangular mica waveguide cover on the inner right wall. Clean food residue softly once cooled; if the mica cover is scorched/burnt or enamel paint is flaking inside, discontinue use and have a technician replace the waveguide cover.\n2. Microwave Runs But Does Not Heat: Check that power level is not set to 0% or Timer Only. If turntable spins and light turns on but food remains cold on High for 60 seconds with a cup of water, escalate for technician magnetron/diode/HV circuit service.\n3. Keypad / SE Error: Unplug for 60 seconds and check for steam moisture on touch membrane. Repeated SE/keypad errors require service panel replacement."
+  },
+  {
+    "doc_slug": "dw-bosch-whirlpool-e15-e24-v1",
+    "title": "Bosch & Whirlpool Dishwasher Error Code & Drainage Guide (E15, E24, E22, Not Cleaning)",
+    "appliance_type": "dishwasher",
+    "brand": "Bosch",
+    "model": "SilencePlus / Freestanding & Built-In Series",
+    "category": "error_code",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — Dishwasher Service & Owner Guide",
+    "content": "Bosch / Whirlpool Dishwasher Common Faults:\n- E15 (Water in Base Tray / AquaStop Activated): The bottom anti-flood float switch detected water inside the base pan, causing the drain pump to run continuously. Action: Turn off the water inlet valve and circuit breaker immediately; do not run the unit. Escalate to technician inspection to locate the source leak.\n- E24 / E22 (Drain Hose or Filter Blockage): Clean the cylindrical fine mesh filter in the sump floor, inspect the white pump cover snap-in clip at the bottom of the sump, and check sink air-gap / garbage disposal knockout plug on new installations.\n- Poor Wash Results / Cloudy Dishes: Spin upper and lower spray arms by hand to verify no utensils block rotation, clear spray nozzles of seeds/limescale, refill rinse aid and dishwasher salt in hard-water areas."
+  },
+  {
+    "doc_slug": "wp-kent-aquaguard-ro-uv-guide-v1",
+    "title": "Water Purifier (RO + UV + UF) Low Flow, Taste, Leakage & Filter Maintenance Guide",
+    "appliance_type": "water_purifier",
+    "brand": "Kent / Aquaguard",
+    "model": "Residential RO+UV / Wall-Mounted Purifiers",
+    "category": "maintenance",
+    "source_attribution": "ResolveAI Authorized Appliance Troubleshooting Library — Water Purifier Maintenance & Support Guide",
+    "content": "Residential RO + UV Water Purifier Troubleshooting:\n1. Slow / Low Purified Water Flow or Tank Not Filling: Verify raw water inlet valve is open and incoming pressure is adequate. Typically caused by clogged sediment/activated carbon pre-filters (replace every 6 months) or exhausted RO membrane (replace every 12–18 months depending on feed TDS).\n2. Continuous Reject Water Drain When Tank Is Full: Auto-shutoff solenoid valve or non-return valve (NRV) may fail to close; turn off raw water ball valve and purifier power plug and book technician filter/valve service.\n3. UV Alarm / Red LED Indicator: Do not bypass UV warning; UV lamp or quartz sleeve requires authorized technician replacement to ensure microbial safety.\n4. Leakage at Push-Fit Connectors: Turn off power and water supply valve immediately before drying housing and scheduling technician O-ring/tube refit."
+  },
+  {
+    "doc_slug": "resolveai-warranty-safety-escalation-policy-v1",
+    "title": "Home Appliance Warranty, Safety Escalation & Service Triage Policy",
+    "appliance_type": "other_appliance",
+    "brand": "Generic",
+    "model": "Industry-Standard Support Policy",
+    "category": "warranty",
+    "source_attribution": "ResolveAI Industry-Standard Warranty & Safety Escalation Guidelines",
+    "content": "Standard Home Appliance Warranty & Escalation Guidelines:\n1. Mandatory Immediate Escalation Conditions (Do NOT advise DIY repair):\n- Burning smell, smoke, scorched plug/outlet, sparked wiring, or tripped main breaker.\n- Gas or refrigerant leaks, sealed compressor failure, or microwave high-voltage cabinet opening.\n- Cracked TV glass panels, shattered appliance glass, or persistent electrical shock/tingling.\n- Repeated complaint occurrence (2 or more unresolved tickets for the same appliance/issue) or SLA overdue complaints (>24 hours high priority / >48 hours standard).\n2. Typical Manufacturer Warranty Scope:\n- Standard parts & labor: typically 1 year comprehensive (check serial/purchase invoice).\n- Extended component warranties (brand dependent): Inverter washer motors & refrigerator compressors often carry 5–10 year part-only coverage, excluding physical impact damage, voltage-surge damage without stabilizer where required, pest damage, or unauthorized third-party tampering.\n- Consumables (water purifier sediment/carbon filters, RO membranes, AC mesh cleanings, descaling tablets) are normally excluded from warranty."
+  }
+]

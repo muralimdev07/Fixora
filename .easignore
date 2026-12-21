@@ -1,0 +1,25 @@
+# Dependencies & caches
+node_modules/
+.expo/
+.expo-verify/
+dist/
+build/
+web-build/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+
+# Never upload local secrets or environment files
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Exclude non-mobile workspace packages & backend datasets/secrets
+backend/
+apps/web/
+dataset/
+README.md
