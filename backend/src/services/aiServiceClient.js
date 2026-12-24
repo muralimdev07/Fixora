@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 
-const AI_TIMEOUT_MS = 60000;
+const AI_TIMEOUT_MS = 90000;
 
 async function callAiService(path, options = {}) {
   const baseUrl = String(env.aiServiceUrl || 'http://127.0.0.1:8001').replace(/\/+$/, '');
@@ -34,7 +34,7 @@ async function callAiService(path, options = {}) {
       throw error;
     }
     const err = new Error(
-      `Unable to reach ResolveAI Python LangGraph service at ${baseUrl}. Ensure the AI service is running.`
+      `Unable to reach TechCare AI Python LangGraph service at ${baseUrl}. Ensure the AI service is running.`
     );
     err.status = 503;
     err.isAppError = true;
@@ -51,6 +51,13 @@ export const aiServiceClient = {
 
   resolveComplaint(payload) {
     return callAiService('/ai/resolve-complaint', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  askAssistant(payload) {
+    return callAiService('/ai/ask', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

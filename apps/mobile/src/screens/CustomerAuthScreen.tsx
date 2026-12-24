@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { COLORS } from '@fixora/shared';
 import { BrandLogo } from '@/components/BrandLogo';
+import { FixoraBotMascot } from '@/components/FixoraBotMascot';
 import { ServerConnectionCard } from '@/components/ServerConnectionCard';
 import type { AuthStackParamList } from '@/navigation/types';
 import { UI } from '@/theme/ui';
@@ -28,11 +29,16 @@ export function CustomerAuthScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.heroCard}>
-          <View style={styles.badge}>
-            <Ionicons name="person-outline" size={14} color={COLORS.primary} />
-            <Text style={styles.badgeText}>CUSTOMER PORTAL AUTHENTICATION</Text>
+          <View style={styles.heroHeaderRow}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <View style={styles.badge}>
+                <Ionicons name="person-outline" size={14} color={COLORS.primary} />
+                <Text style={styles.badgeText}>CUSTOMER PORTAL AUTHENTICATION</Text>
+              </View>
+              <Text style={styles.title}>TechCare AI for Customers</Text>
+            </View>
+            <FixoraBotMascot size="sm" showOrbits={false} mood="happy" />
           </View>
-          <Text style={styles.title}>ResolveAI for Customers</Text>
           <Text style={styles.subtitle}>
             Sign in with your customer account or create a new customer profile to submit appliance complaints, chat with the AI Assistant, and track support tickets.
           </Text>
@@ -86,7 +92,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroCard: { ...UI.card, ...UI.shadow, padding: 20, gap: 10 },
+  heroCard: { ...UI.card, ...UI.shadow, padding: 20, gap: 10, backgroundColor: '#FFF7ED', borderColor: '#FED7AA' },
+  heroHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   badge: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

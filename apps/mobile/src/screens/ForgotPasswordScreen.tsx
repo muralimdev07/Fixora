@@ -61,7 +61,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
           <View style={styles.heroBlock}>
             <Text style={styles.title}>Reset your password</Text>
             <Text style={styles.subtitle}>
-              Enter the email linked to your ResolveAI account.
+              Enter the email linked to your TechCare AI account.
             </Text>
           </View>
 

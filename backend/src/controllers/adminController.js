@@ -1,20 +1,38 @@
 import { pool } from '../config/db.js';
-import { formatComplaintRow } from './complaintController.js';
+import { enrichComplaintRowsWithMeta, formatComplaintRow } from './complaintController.js';
 import { aiServiceClient } from '../services/aiServiceClient.js';
 
-const VALID_TICKET_STATUSES = new Set(['Open', 'In Progress', 'Escalated', 'Resolved']);
+const VALID_TICKET_STATUSES = new Set([
+  'Open',
+  'Assigned',
+  'In Progress',
+  'Awaiting Customer Confirmation',
+  'Escalated',
+  'Resolved',
+  'Closed',
+]);
+
+const ALLOWED_STATUS_TRANSITIONS = new Map([
+  ['Open', new Set(['Open', 'Assigned', 'In Progress', 'Awaiting Customer Confirmation', 'Escalated', 'Resolved'])],
+  ['Assigned', new Set(['Assigned', 'In Progress', 'Awaiting Customer Confirmation', 'Escalated', 'Resolved'])],
+  ['In Progress', new Set(['In Progress', 'Assigned', 'Awaiting Customer Confirmation', 'Escalated', 'Resolved'])],
+  ['Awaiting Customer Confirmation', new Set(['Awaiting Customer Confirmation', 'In Progress', 'Assigned', 'Escalated', 'Resolved'])],
+  ['Escalated', new Set(['Escalated', 'Assigned', 'In Progress', 'Awaiting Customer Confirmation', 'Resolved'])],
+  ['Resolved', new Set(['Resolved', 'Closed', 'Escalated'])],
+  ['Closed', new Set(['Closed'])],
+]);
 
 export async function getAdminOverview(_req, res, next) {
   try {
     const [summaryRows] = await pool.query(`
       SELECT
         COUNT(*) AS total_complaints,
-        SUM(CASE WHEN status = 'Open' THEN 1 ELSE 0 END) AS open_count,
-        SUM(CASE WHEN status = 'In Progress' THEN 1 ELSE 0 END) AS in_progress_count,
+        SUM(CASE WHEN status IN ('Open', 'Assigned') THEN 1 ELSE 0 END) AS open_count,
+        SUM(CASE WHEN status IN ('In Progress', 'Awaiting Customer Confirmation') THEN 1 ELSE 0 END) AS in_progress_count,
         SUM(CASE WHEN status = 'Escalated' THEN 1 ELSE 0 END) AS escalated_count,
-        SUM(CASE WHEN status = 'Resolved' THEN 1 ELSE 0 END) AS resolved_count,
+        SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS resolved_count,
         SUM(CASE WHEN repeat_count >= 2 THEN 1 ELSE 0 END) AS repeat_complaint_count,
-        SUM(CASE WHEN status != 'Resolved' AND overdue_after IS NOT NULL AND overdue_after < NOW() THEN 1 ELSE 0 END) AS overdue_count
+        SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND overdue_after IS NOT NULL AND overdue_after < NOW() THEN 1 ELSE 0 END) AS overdue_count
       FROM complaints
     `);
 
@@ -119,8 +137,9 @@ export async function listAdminComplaints(req, res, next) {
       params
     );
 
+    const enrichedRows = await enrichComplaintRowsWithMeta(rows);
     return res.status(200).json({
-      complaints: rows.map(formatComplaintRow),
+      complaints: enrichedRows.map(formatComplaintRow),
     });
   } catch (error) {
     return next(error);
@@ -138,7 +157,8 @@ export async function updateAdminComplaintStatus(req, res, next) {
     const note = String(req.body.note || '').trim().slice(0, 1000);
     if (!VALID_TICKET_STATUSES.has(status)) {
       return res.status(400).json({
-        message: 'Status must be Open, In Progress, Escalated, or Resolved.',
+        message:
+          'Status must be Open, Assigned, In Progress, Awaiting Customer Confirmation, Escalated, Resolved, or Closed.',
       });
     }
 
@@ -149,15 +169,44 @@ export async function updateAdminComplaintStatus(req, res, next) {
       return res.status(404).json({ message: 'Complaint ticket not found.' });
     }
 
+    const currentStatus = existingRows[0].status || 'Open';
+    const allowedNext = ALLOWED_STATUS_TRANSITIONS.get(currentStatus);
+    if (allowedNext && !allowedNext.has(status)) {
+      return res.status(400).json({
+        message: `Invalid status transition from "${currentStatus}" to "${status}".`,
+      });
+    }
+
+    const nextEscalationStatus = status === 'Escalated' ? 'escalated' : 'none';
+    const nextConfirmationStatus =
+      status === 'Awaiting Customer Confirmation'
+        ? 'pending'
+        : status === 'Resolved' || status === 'Closed'
+          ? 'confirmed'
+          : 'not_requested';
+    const nextNeedsConfirmation = status === 'Awaiting Customer Confirmation' ? 1 : 0;
+
     await pool.query(
       `UPDATE complaints
        SET status = ?,
+           escalation_status = ?,
+           customer_confirmation_status = ?,
            escalated_reason = CASE WHEN ? = 'Escalated' THEN COALESCE(NULLIF(?, ''), escalated_reason, 'Escalated by Admin Operations') ELSE escalated_reason END,
            escalated_at = CASE WHEN ? = 'Escalated' THEN COALESCE(escalated_at, NOW()) ELSE escalated_at END,
-           resolved_at = CASE WHEN ? = 'Resolved' THEN NOW() ELSE NULL END,
-           needs_customer_confirmation = 0
+           resolved_at = CASE WHEN ? IN ('Resolved', 'Closed') THEN COALESCE(resolved_at, NOW()) ELSE NULL END,
+           needs_customer_confirmation = ?
        WHERE id = ?`,
-      [status, status, note, status, status, complaintId]
+      [
+        status,
+        nextEscalationStatus,
+        nextConfirmationStatus,
+        status,
+        note,
+        status,
+        status,
+        nextNeedsConfirmation,
+        complaintId,
+      ]
     );
 
     await pool.query(
@@ -240,7 +289,7 @@ export async function ingestKnowledgeDocument(req, res, next) {
     const model = String(req.body.model || '').trim();
     const category = String(req.body.category || 'troubleshooting').trim().toLowerCase();
     const sourceAttribution = String(
-      req.body.sourceAttribution || 'ResolveAI Authorized Support Upload'
+      req.body.sourceAttribution || 'TechCare AI Authorized Support Upload'
     ).trim();
     const content = String(req.body.content || '').trim();
 

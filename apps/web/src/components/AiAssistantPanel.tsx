@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Camera,
   ImagePlus,
+  Loader2,
   Send,
   Sparkles,
+  Ticket,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -13,19 +16,36 @@ import {
   type ChatAttachment,
   type ChatMessage,
 } from '@fixora/shared';
+import { webApi } from '@/lib/api';
+
+interface AssistantViewMessage extends ChatMessage {
+  safetyWarning?: string;
+  followUpQuestions?: string[];
+  ragSources?: Array<{ title?: string; brand?: string; citationScope?: string }>;
+  recommendFormalComplaint?: boolean;
+  detectedAppliance?: string;
+  detectedBrand?: string | null;
+  userQueryText?: string;
+}
 
 interface AiAssistantPanelProps {
-  pendingAttachment: ChatAttachment | null;
-  onClearPendingAttachment: () => void;
-  onAttachImage: (attachment: ChatAttachment) => void;
-  resetSignal: number;
+  token: string;
+  pendingAttachment?: ChatAttachment | null;
+  onClearPendingAttachment?: () => void;
+  onAttachImage?: (attachment: ChatAttachment) => void;
+  onRaiseFormalComplaint?: (prefill: {
+    applianceType?: string;
+    brand?: string;
+    description?: string;
+  }) => void;
+  resetSignal?: number;
 }
 
 function formatNow(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function createInitialMessages(): ChatMessage[] {
+function createInitialMessages(): AssistantViewMessage[] {
   return [
     {
       id: 'welcome-msg',
@@ -37,14 +57,18 @@ function createInitialMessages(): ChatMessage[] {
 }
 
 export function AiAssistantPanel({
-  pendingAttachment,
+  token,
+  pendingAttachment = null,
   onClearPendingAttachment,
   onAttachImage,
-  resetSignal,
+  onRaiseFormalComplaint,
+  resetSignal = 0,
 }: AiAssistantPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(createInitialMessages);
+  const [messages, setMessages] = useState<AssistantViewMessage[]>(createInitialMessages);
   const [inputText, setInputText] = useState('');
   const [localAttachment, setLocalAttachment] = useState<ChatAttachment | null>(null);
+  const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -56,7 +80,8 @@ export function AiAssistantPanel({
       setMessages(createInitialMessages());
       setInputText('');
       setLocalAttachment(null);
-      onClearPendingAttachment();
+      setAttachedFile(null);
+      onClearPendingAttachment?.();
       textInputRef.current?.focus();
     }
   }, [resetSignal, onClearPendingAttachment]);
@@ -76,39 +101,80 @@ export function AiAssistantPanel({
       uri: previewUrl,
       name: file.name,
     };
+    setAttachedFile(file);
     setLocalAttachment(attachment);
-    onAttachImage(attachment);
+    onAttachImage?.(attachment);
     e.target.value = '';
   };
 
   const clearAttachment = () => {
     setLocalAttachment(null);
-    onClearPendingAttachment();
+    setAttachedFile(null);
+    onClearPendingAttachment?.();
   };
 
-  const sendMessage = (textValue: string) => {
+  const sendMessage = async (textValue: string) => {
     const trimmed = textValue.trim();
-    if (!trimmed && !activeAttachment) return;
+    if (!trimmed || sending) return;
 
-    const userMessage: ChatMessage = {
+    const userMessage: AssistantViewMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
-      text: trimmed || 'Uploaded appliance image for fault inspection.',
+      text: trimmed,
       timestamp: formatNow(),
       attachment: activeAttachment || undefined,
     };
 
-    const previewReply: ChatMessage = {
-      id: `assistant-${Date.now() + 1}`,
-      sender: 'assistant',
-      text:
-        'Thank you — your symptom and image preview have been staged in the FIXORA AI chat workspace. Live visual fault analysis (Gemini Vision & LangGraph workflows) will connect here in the next development phase.',
-      timestamp: formatNow(),
-    };
+    const history = messages
+      .filter((m) => m.id !== 'welcome-msg')
+      .slice(-8)
+      .map((m) => ({
+        role: (m.sender === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant',
+        content: m.text,
+      }));
 
-    setMessages((prev) => [...prev, userMessage, previewReply]);
+    setMessages((prev) => [...prev, userMessage]);
     setInputText('');
+    const pendingFile = attachedFile;
     clearAttachment();
+    setSending(true);
+
+    try {
+      const reply = await webApi.askAssistant(token, {
+        question: trimmed,
+        conversationHistory: history,
+        imageFile: pendingFile,
+      });
+      const assistantMessage: AssistantViewMessage = {
+        id: `assistant-${Date.now() + 1}`,
+        sender: 'assistant',
+        text: reply.answer,
+        timestamp: formatNow(),
+        safetyWarning: reply.safetyWarning,
+        followUpQuestions: reply.followUpQuestions || [],
+        ragSources: reply.ragSources || [],
+        recommendFormalComplaint: Boolean(reply.recommendFormalComplaint),
+        detectedAppliance: reply.detectedAppliance,
+        detectedBrand: reply.detectedBrand,
+        userQueryText: trimmed,
+      };
+      setMessages((prev) => [...prev, assistantMessage]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now() + 1}`,
+          sender: 'assistant',
+          text:
+            err instanceof Error
+              ? `Unable to reach TechCare AI Assistant: ${err.message}`
+              : 'Unable to answer right now.',
+          timestamp: formatNow(),
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -118,7 +184,7 @@ export function AiAssistantPanel({
 
   return (
     <section
-      aria-label="AI Repair Assistant"
+      aria-label="Ask AI Assistant"
       className="flex h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-soft sm:h-[580px]"
     >
       {/* Assistant Header */}
@@ -128,15 +194,22 @@ export function AiAssistantPanel({
             <Sparkles className="h-4 w-4 text-cyan-300" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900">AI Repair Assistant</h2>
+            <h2 className="text-sm font-bold text-slate-900">TechCare AI Assistant</h2>
             <p className="text-xs text-slate-500">
-              Visual fault intake &amp; safety troubleshooting workspace
+              Conversational troubleshooting, error codes, safety &amp; ticket help
             </p>
           </div>
         </div>
-        <span className="rounded-full bg-cyan-50 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 ring-1 ring-cyan-200/80">
-          UI Preview
-        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setMessages(createInitialMessages());
+            clearAttachment();
+          }}
+          className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200/80 hover:bg-brand-100"
+        >
+          New Chat
+        </button>
       </div>
 
       {/* Chat Message Area */}
@@ -181,7 +254,43 @@ export function AiAssistantPanel({
                     </div>
                   </div>
                 )}
-                <p>{msg.text}</p>
+                {msg.safetyWarning && (
+                  <div className="mb-2 flex items-start gap-1.5 rounded-xl border border-red-200 bg-red-50 p-2 text-xs font-semibold text-red-800">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{msg.safetyWarning}</span>
+                  </div>
+                )}
+                <p className="whitespace-pre-line">{msg.text}</p>
+                {msg.followUpQuestions && msg.followUpQuestions.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {msg.followUpQuestions.map((fq) => (
+                      <button
+                        key={fq}
+                        type="button"
+                        onClick={() => sendMessage(fq)}
+                        className="rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-left text-[11px] font-semibold text-brand-800 hover:bg-brand-50"
+                      >
+                        {fq}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {msg.recommendFormalComplaint && onRaiseFormalComplaint && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onRaiseFormalComplaint({
+                        applianceType: msg.detectedAppliance,
+                        brand: msg.detectedBrand || undefined,
+                        description: msg.userQueryText,
+                      })
+                    }
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-brand-800"
+                  >
+                    <Ticket className="h-3.5 w-3.5" />
+                    Raise Formal Complaint
+                  </button>
+                )}
                 <span
                   className={`mt-1.5 block text-[10px] ${
                     isAssistant ? 'text-slate-400' : 'text-brand-100'
@@ -286,12 +395,12 @@ export function AiAssistantPanel({
 
           <button
             type="submit"
-            disabled={!inputText.trim() && !activeAttachment}
+            disabled={(!inputText.trim() && !activeAttachment) || sending}
             aria-label="Send message"
             className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Send className="h-4 w-4" />
-            <span className="hidden sm:inline">Send</span>
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            <span className="hidden sm:inline">{sending ? 'Thinking...' : 'Send'}</span>
           </button>
         </div>
       </form>

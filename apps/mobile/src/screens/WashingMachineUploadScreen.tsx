@@ -720,8 +720,8 @@ export function ApplianceInspectionScreen({ navigation, route }: Props) {
     startingRecording;
   const recordedSeconds = computeElapsedRecordingSeconds(recordingDurationMillis);
   const analyzeButtonLabel = analyzing
-    ? 'ResolveAI is analyzing your appliance...'
-    : 'Analyze with ResolveAI Vision';
+    ? 'TechCare AI is analyzing your appliance...'
+    : 'Analyze with TechCare AI Vision';
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -737,7 +737,7 @@ export function ApplianceInspectionScreen({ navigation, route }: Props) {
         </Pressable>
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>{spec.title}</Text>
-          <Text style={styles.headerSub}>ResolveAI Image Analyzer (Secondary Tool)</Text>
+          <Text style={styles.headerSub}>TechCare AI Image Analyzer (Secondary Tool)</Text>
         </View>
       </View>
 
@@ -1241,7 +1241,7 @@ export function ApplianceInspectionScreen({ navigation, route }: Props) {
               <ActivityIndicator size="small" color={COLORS.primary} />
               <View style={styles.flex}>
                 <Text style={styles.analyzingTitle}>
-                  ResolveAI is analyzing your appliance...
+                  TechCare AI is analyzing your appliance...
                 </Text>
                 <Text style={styles.analyzingSub}>
                   Inspecting uploaded photos, audio cues, and reported symptoms.
@@ -1269,7 +1269,7 @@ export function ApplianceInspectionScreen({ navigation, route }: Props) {
                 {completedSessionVm.detectedApplianceName}
               </Text>
               <Text style={styles.completedReportDesc}>
-                Your ResolveAI secondary visual inspection report is ready. View observations, possible causes, safety checks, and follow-up guidance on the results screen.
+                Your TechCare AI secondary visual inspection report is ready. View observations, possible causes, safety checks, and follow-up guidance on the results screen.
               </Text>
 
               <Pressable

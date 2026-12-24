@@ -62,7 +62,7 @@ export function mapFirebaseAuthError(error: unknown): string {
     case 'auth/invalid-email':
       return 'The email address format is invalid.';
     case 'auth/user-disabled':
-      return 'This account has been disabled. Contact ResolveAI support for assistance.';
+      return 'This account has been disabled. Contact TechCare AI support for assistance.';
     case 'auth/user-not-found':
     case 'auth/wrong-password':
     case 'auth/invalid-credential':

@@ -1,13 +1,29 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { BRAND, COLORS } from '@fixora/shared';
+import {
+  BRAND,
+  COLORS,
+  formatCustomerCategoryLabel,
+  type ComplaintRecord,
+} from '@fixora/shared';
 import { ServerConnectionCard } from '@/components/ServerConnectionCard';
 import { useAuth } from '@/context/AuthContext';
+import { listMobileComplaintsApi } from '@/lib/api';
 import type {
   CustomerRootStackParamList,
   CustomerTabParamList,
@@ -24,10 +40,42 @@ type Props = {
 };
 
 export function ProfileScreen({ navigation }: Props) {
-  const { user, logout } = useAuth();
+  const { user, token, logout } = useAuth();
+  const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const loadProfileHistory = useCallback(
+    async (isRefresh = false) => {
+      if (!token) return;
+      if (isRefresh) setRefreshing(true);
+      else setLoadingHistory(true);
+      setHistoryError(null);
+      try {
+        const res = await listMobileComplaintsApi(token);
+        setComplaints(res.complaints || []);
+      } catch (err) {
+        setHistoryError(err instanceof Error ? err.message : 'Unable to load complaint history.');
+      } finally {
+        setLoadingHistory(false);
+        setRefreshing(false);
+      }
+    },
+    [token]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      loadProfileHistory(false);
+    }, [loadProfileHistory])
+  );
+
   const displayName = user?.displayName?.trim() || 'Account User';
   const email = user?.email || 'Not available';
   const providerLabel = user?.providerId === 'password' ? 'Email & Password' : user?.providerId || 'Account';
+  const activeCount = complaints.filter((c) => c.status !== 'Resolved' && c.status !== 'Closed').length;
+  const resolvedCount = complaints.filter((c) => c.status === 'Resolved' || c.status === 'Closed').length;
 
   const initials = displayName
     .split(' ')
@@ -46,6 +94,9 @@ export function ProfileScreen({ navigation }: Props) {
 
       <ScrollView
         contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadProfileHistory(true)} />
+        }
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.profileCard}>
@@ -109,6 +160,80 @@ export function ProfileScreen({ navigation }: Props) {
             </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
           </Pressable>
+        </View>
+
+        <View style={styles.historySection}>
+          <View style={styles.historyHeader}>
+            <Text style={styles.historyHeading}>My Persisted Complaint History</Text>
+            <Pressable onPress={() => navigation.navigate('History', { initialFilter: 'ALL' })}>
+              <Text style={styles.historySeeAll}>View All ({complaints.length})</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>{complaints.length}</Text>
+              <Text style={styles.statLbl}>Total</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={[styles.statVal, { color: COLORS.primary }]}>{activeCount}</Text>
+              <Text style={styles.statLbl}>Active</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={[styles.statVal, { color: '#15803D' }]}>{resolvedCount}</Text>
+              <Text style={styles.statLbl}>Resolved</Text>
+            </View>
+          </View>
+
+          {historyError ? <Text style={styles.historyError}>{historyError}</Text> : null}
+
+          {loadingHistory && complaints.length === 0 ? (
+            <ActivityIndicator size="small" color={COLORS.primary} />
+          ) : complaints.length === 0 ? (
+            <Text style={styles.emptyHistoryText}>
+              No complaints saved under your profile yet.
+            </Text>
+          ) : (
+            complaints.slice(0, 4).map((item) => (
+              <Pressable
+                key={item.id}
+                onPress={() => navigation.navigate('ComplaintDetail', { complaintId: item.id })}
+                style={styles.historyItemCard}
+              >
+                <View style={styles.historyItemTop}>
+                  <Text style={styles.historyCode}>{item.ticketCode}</Text>
+                  <Text style={styles.historyStatus}>{item.status}</Text>
+                </View>
+                <Text style={styles.historyAppliance}>
+                  {item.brand ? `${item.brand} ` : ''}
+                  {item.applianceType.replace(/_/g, ' ')}
+                  {item.model ? ` (${item.model})` : ''} •{' '}
+                  {formatCustomerCategoryLabel(item.complaintCategory)}
+                </Text>
+                <Text style={styles.historyDesc} numberOfLines={2}>
+                  {item.description || item.issueSummary}
+                </Text>
+                <Text style={styles.historyMeta}>
+                  Filed {new Date(item.createdAt).toLocaleDateString()}
+                  {item.resolvedAt
+                    ? ` • Resolved ${new Date(item.resolvedAt).toLocaleDateString()}`
+                    : ''}
+                  {item.repeatCount >= 2 ? ` • Repeat ×${item.repeatCount}` : ''}
+                  {item.parentTicketCode ? ` • Parent ${item.parentTicketCode}` : ''}
+                </Text>
+                {item.agent2Summary?.relationship ? (
+                  <Text style={styles.historyAgent2} numberOfLines={1}>
+                    Agent 2: {item.agent2Summary.relationship.replace(/_/g, ' ')}
+                  </Text>
+                ) : null}
+                {item.latestBooking?.technicianNotes ? (
+                  <Text style={styles.historyTechNote} numberOfLines={1}>
+                    Tech Remarks: {item.latestBooking.technicianNotes}
+                  </Text>
+                ) : null}
+              </Pressable>
+            ))
+          )}
         </View>
 
         <View style={styles.infoCard}>
@@ -279,4 +404,51 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#B91C1C',
   },
+  historySection: {
+    ...UI.card,
+    ...UI.shadow,
+    padding: 16,
+    gap: 10,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  historyHeading: { fontSize: 15, fontWeight: '800', color: COLORS.navy },
+  historySeeAll: { fontSize: 12.5, fontWeight: '700', color: COLORS.primary },
+  statsRow: { flexDirection: 'row', gap: 8 },
+  statBox: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+  },
+  statVal: { fontSize: 17, fontWeight: '900', color: COLORS.navy },
+  statLbl: { fontSize: 10.5, fontWeight: '700', color: COLORS.muted },
+  historyError: { fontSize: 12, color: '#B91C1C', fontWeight: '600' },
+  emptyHistoryText: { fontSize: 12.5, color: COLORS.muted },
+  historyItemCard: {
+    padding: 11,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: 3,
+  },
+  historyItemTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  historyCode: { fontSize: 12, fontWeight: '800', color: COLORS.primary },
+  historyStatus: { fontSize: 11, fontWeight: '800', color: COLORS.slate },
+  historyAppliance: { fontSize: 12.5, fontWeight: '700', color: COLORS.navy, textTransform: 'capitalize' },
+  historyDesc: { fontSize: 12, color: COLORS.slate, lineHeight: 16 },
+  historyMeta: { fontSize: 10.5, color: COLORS.muted },
+  historyAgent2: { fontSize: 10.5, fontWeight: '700', color: '#0369A1' },
+  historyTechNote: { fontSize: 10.5, fontWeight: '600', color: '#0F766E' },
 });

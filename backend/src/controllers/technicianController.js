@@ -62,9 +62,25 @@ function formatBookingRow(row) {
   };
 }
 
+function normalizeTechnicianAppliance(raw) {
+  const clean = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  if (!clean) return '';
+  if (/(washing_machine|washer|laundry)/.test(clean)) return 'washing_machine';
+  if (/(refrigerator|fridge|freezer)/.test(clean)) return 'refrigerator';
+  if (/(air_conditioner|split_ac|window_ac|\bac\b|hvac)/.test(clean)) return 'air_conditioner';
+  if (/(microwave)/.test(clean)) return 'microwave';
+  if (/(dishwasher)/.test(clean)) return 'dishwasher';
+  if (/(water_purifier|ro_purifier|\bro\b)/.test(clean)) return 'water_purifier';
+  if (/(television|smart_tv|\btv\b)/.test(clean)) return 'television';
+  return clean;
+}
+
 export async function listAvailableTechnicians(req, res, next) {
   try {
-    const applianceFilter = String(req.query.applianceType || '').trim().toLowerCase();
+    const applianceFilter = normalizeTechnicianAppliance(req.query.applianceType || '');
     const brandFilter = String(req.query.brand || '').trim().toLowerCase();
 
     const [rows] = await pool.query(`
@@ -76,21 +92,42 @@ export async function listAvailableTechnicians(req, res, next) {
     `);
 
     let list = rows.map(formatTechnicianProfile);
-    if (applianceFilter) {
+    if (applianceFilter && applianceFilter !== 'other_appliance') {
       list = list.filter(
         (tech) =>
           tech.applianceExpertise.length === 0 ||
-          tech.applianceExpertise.some((a) => String(a).toLowerCase() === applianceFilter)
+          tech.applianceExpertise.some(
+            (a) => normalizeTechnicianAppliance(a) === applianceFilter
+          )
       );
     }
-    if (brandFilter && brandFilter !== 'other' && brandFilter !== 'generic') {
-      const brandMatched = list.filter((tech) =>
-        tech.brandExpertise.some((b) => String(b).toLowerCase() === brandFilter)
+
+    const hasMeaningfulBrand =
+      Boolean(brandFilter) &&
+      !['other', 'generic', 'unspecified', 'unknown'].includes(brandFilter);
+
+    list = list.map((tech) => {
+      const exactApplianceMatch = Boolean(
+        applianceFilter &&
+          tech.applianceExpertise.some(
+            (a) => normalizeTechnicianAppliance(a) === applianceFilter
+          )
       );
-      if (brandMatched.length > 0) {
-        list = brandMatched;
-      }
-    }
+      const exactBrandMatch = hasMeaningfulBrand
+        ? tech.brandExpertise.some((b) => String(b).trim().toLowerCase() === brandFilter)
+        : false;
+      return {
+        ...tech,
+        exactApplianceMatch,
+        exactBrandMatch,
+      };
+    });
+
+    list.sort(
+      (a, b) =>
+        Number(b.exactApplianceMatch) - Number(a.exactApplianceMatch) ||
+        Number(b.exactBrandMatch) - Number(a.exactBrandMatch)
+    );
 
     return res.status(200).json({ technicians: list });
   } catch (error) {
@@ -321,17 +358,43 @@ export async function updateBookingStatus(req, res, next) {
       await pool.query(
         `UPDATE complaints
          SET status = 'Escalated',
+             escalation_status = 'escalated',
+             customer_confirmation_status = 'not_requested',
+             technician_assignment_status = 'rejected_needs_reassignment',
+             needs_customer_confirmation = 0,
              escalated_reason = 'Technician rejected service booking; needs re-assignment',
              escalated_at = COALESCE(escalated_at, NOW())
-         WHERE id = ? AND status != 'Resolved'`,
+         WHERE id = ? AND status NOT IN ('Resolved', 'Closed')`,
         [booking.complaint_id]
       );
-    } else if (status === 'Accepted' || status === 'In Service') {
+    } else if (status === 'Accepted') {
       await pool.query(
         `UPDATE complaints
-         SET status = CASE WHEN status = 'Open' THEN 'In Progress' ELSE status END
-         WHERE id = ? AND status != 'Resolved'`,
-        [booking.complaint_id]
+         SET status = CASE WHEN status IN ('Open', 'Escalated') THEN 'Assigned' ELSE status END,
+             escalation_status = 'none',
+             technician_assignment_status = ?
+         WHERE id = ? AND status NOT IN ('Resolved', 'Closed')`,
+        [`assigned (${booking.booking_code})`, booking.complaint_id]
+      );
+    } else if (status === 'In Service') {
+      await pool.query(
+        `UPDATE complaints
+         SET status = CASE WHEN status IN ('Open', 'Assigned', 'Escalated') THEN 'In Progress' ELSE status END,
+             escalation_status = 'none',
+             technician_assignment_status = ?
+         WHERE id = ? AND status NOT IN ('Resolved', 'Closed')`,
+        [`in_service (${booking.booking_code})`, booking.complaint_id]
+      );
+    } else if (status === 'Completed') {
+      await pool.query(
+        `UPDATE complaints
+         SET status = 'Awaiting Customer Confirmation',
+             escalation_status = 'none',
+             customer_confirmation_status = 'pending',
+             needs_customer_confirmation = 1,
+             technician_assignment_status = ?
+         WHERE id = ? AND status NOT IN ('Resolved', 'Closed')`,
+        [`completed (${booking.booking_code})`, booking.complaint_id]
       );
     }
 
@@ -340,9 +403,13 @@ export async function updateBookingStatus(req, res, next) {
        VALUES (?, 'technician', 'Technician Service Update', ?)`,
       [
         booking.complaint_id,
-        `Booking ${booking.booking_code} updated to ${status}${
-          technicianNotes ? `: ${technicianNotes}` : '.'
-        }`,
+        status === 'Accepted'
+          ? `Your technician is booked! Booking ${booking.booking_code} accepted${
+              technicianNotes ? `: ${technicianNotes}` : '.'
+            }`
+          : `Booking ${booking.booking_code} updated to ${status}${
+              technicianNotes ? `: ${technicianNotes}` : '.'
+            }`,
       ]
     );
 

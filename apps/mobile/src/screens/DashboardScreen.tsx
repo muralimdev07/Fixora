@@ -23,6 +23,7 @@ import {
 } from '@fixora/shared';
 import { BrandLogo } from '@/components/BrandLogo';
 import { EmptyStateCard } from '@/components/EmptyStateCard';
+import { FixoraBotMascot } from '@/components/FixoraBotMascot';
 import { useAuth } from '@/context/AuthContext';
 import { listMobileComplaintsApi } from '@/lib/api';
 import type {
@@ -42,9 +43,12 @@ type Props = {
 
 const STATUS_BADGE: Record<ComplaintStatus, { bg: string; text: string }> = {
   Open: { bg: '#DBEAFE', text: '#1D4ED8' },
+  Assigned: { bg: '#E0E7FF', text: '#4338CA' },
   'In Progress': { bg: '#CFFAFE', text: '#0E7490' },
+  'Awaiting Customer Confirmation': { bg: '#F0F9FF', text: '#0369A1' },
   Escalated: { bg: '#FEF3C7', text: '#B45309' },
   Resolved: { bg: '#D1FAE5', text: '#047857' },
+  Closed: { bg: '#F1F5F9', text: '#475569' },
 };
 
 function applianceLabel(type: string): string {
@@ -95,10 +99,14 @@ export function DashboardScreen({ navigation }: Props) {
     }, [loadComplaints])
   );
 
-  const activeTickets = complaints.filter((c) => c.status !== 'Resolved');
+  const activeTickets = complaints.filter(
+    (c) => c.status !== 'Resolved' && c.status !== 'Closed'
+  );
   const escalatedTickets = complaints.filter((c) => c.status === 'Escalated');
-  const resolvedTickets = complaints.filter((c) => c.status === 'Resolved');
-  const recentUpdates = complaints.slice(0, 4);
+  const resolvedTickets = complaints.filter(
+    (c) => c.status === 'Resolved' || c.status === 'Closed'
+  );
+  const recentUpdates = complaints.slice(0, 3);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -124,14 +132,19 @@ export function DashboardScreen({ navigation }: Props) {
       >
         {/* Welcome & Complaint Support Hero */}
         <View style={styles.heroCard}>
-          <View style={styles.heroBadge}>
-            <Ionicons name="headset-outline" size={13} color={UI.midnightGlow} />
-            <Text style={styles.heroBadgeText}>RESOLVEAI CUSTOMER SUPPORT</Text>
+          <View style={styles.heroTopSplit}>
+            <View style={styles.flex}>
+              <View style={styles.heroBadge}>
+                <Ionicons name="headset-outline" size={13} color={COLORS.primary} />
+                <Text style={styles.heroBadgeText}>TECHCARE AI CUSTOMER SUPPORT</Text>
+              </View>
+              <Text style={styles.welcomeTitle}>Welcome, {customerName}</Text>
+              <Text style={styles.welcomeSub}>
+                Submit appliance complaints, get AI-guided fixes, and track support tickets.
+              </Text>
+            </View>
+            <FixoraBotMascot size="sm" showOrbits={false} mood="happy" />
           </View>
-          <Text style={styles.welcomeTitle}>Welcome, {customerName}</Text>
-          <Text style={styles.welcomeSub}>
-            Submit appliance queries and complaints, receive manual-backed AI troubleshooting, and track support tickets through resolution.
-          </Text>
 
           <View style={styles.heroButtons}>
             <Pressable
@@ -152,7 +165,7 @@ export function DashboardScreen({ navigation }: Props) {
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color="#E2E8F0" />
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.primary} />
               <Text style={styles.heroSecondaryText}>Ask a Query</Text>
             </Pressable>
           </View>
@@ -256,7 +269,21 @@ export function DashboardScreen({ navigation }: Props) {
                       {ticket.issueSummary}
                     </Text>
 
-                    {ticket.aiSolutionSummary ? (
+                    {ticket.latestBooking?.status === 'Accepted' ||
+                    ticket.latestBooking?.status === 'In Service' ? (
+                      <View style={styles.aiPreviewRow}>
+                        <Ionicons name="checkmark-circle" size={14} color="#047857" />
+                        <Text
+                          style={[styles.aiPreviewText, { color: '#047857' }]}
+                          numberOfLines={1}
+                        >
+                          Your technician is booked
+                          {ticket.latestBooking.technicianName
+                            ? ` (${ticket.latestBooking.technicianName})`
+                            : ''}
+                        </Text>
+                      </View>
+                    ) : ticket.aiSolutionSummary ? (
                       <View style={styles.aiPreviewRow}>
                         <Ionicons name="sparkles" size={13} color={COLORS.primary} />
                         <Text style={styles.aiPreviewText} numberOfLines={1}>
@@ -291,15 +318,15 @@ export function DashboardScreen({ navigation }: Props) {
           </Pressable>
         ) : null}
 
-        {/* Secondary Feature: ResolveAI Vision Image Analyzer */}
+        {/* TechCare AI Visual Image Analyzer */}
         <View style={styles.secondaryCard}>
           <View style={styles.secondaryBadge}>
-            <Ionicons name="camera-outline" size={13} color={COLORS.primary} />
-            <Text style={styles.secondaryBadgeText}>SECONDARY TOOL</Text>
+            <Ionicons name="scan-outline" size={13} color="#EA580C" />
+            <Text style={styles.secondaryBadgeText}>AI IMAGE RECOGNITION</Text>
           </View>
           <Text style={styles.secondaryTitle}>AI Image Analyzer</Text>
           <Text style={styles.secondarySub}>
-            Need a quick visual check for visible error codes or exterior appliance damage? Use the secondary ResolveAI Vision analyzer without replacing your main complaint flow.
+            Upload 1–3 appliance photos (plus optional audio) to identify the appliance, verify if the photo matches, detect visible damage, and get safety guidance.
           </Text>
           <Pressable
             onPress={() =>
@@ -307,9 +334,9 @@ export function DashboardScreen({ navigation }: Props) {
                 applianceType: 'washing_machine',
               })
             }
-            style={({ pressed }) => [styles.secondaryBtn, pressed && { opacity: 0.86 }]}
+            style={({ pressed }) => [styles.secondaryBtn, pressed && { opacity: 0.88 }]}
           >
-            <Ionicons name="scan-outline" size={17} color={COLORS.primary} />
+            <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
             <Text style={styles.secondaryBtnText}>Open AI Image Analyzer</Text>
           </Pressable>
         </View>
@@ -343,12 +370,17 @@ const styles = StyleSheet.create({
   logoutText: { fontSize: 12, fontWeight: '700', color: COLORS.slate },
   scrollContent: { padding: 18, paddingBottom: 30, gap: 16 },
   heroCard: {
-    backgroundColor: UI.midnightBg,
+    backgroundColor: '#FFF7ED',
     borderRadius: 20,
-    padding: 20,
+    padding: 18,
     borderWidth: 1,
-    borderColor: UI.midnightBorder,
+    borderColor: '#FED7AA',
     ...UI.shadow,
+  },
+  heroTopSplit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   heroBadge: {
     alignSelf: 'flex-start',
@@ -358,29 +390,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(34, 211, 238, 0.12)',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
   },
   heroBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: UI.midnightGlow,
-    letterSpacing: 0.7,
+    color: '#EA580C',
+    letterSpacing: 0.6,
   },
   welcomeTitle: {
-    marginTop: 12,
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#F8FAFC',
+    marginTop: 10,
+    fontSize: 21,
+    fontWeight: '900',
+    color: '#0F172A',
     letterSpacing: -0.3,
   },
   welcomeSub: {
-    marginTop: 6,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: UI.midnightTextMuted,
+    marginTop: 5,
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#475569',
   },
   heroButtons: {
-    marginTop: 16,
+    marginTop: 14,
     flexDirection: 'row',
     gap: 10,
   },
@@ -388,7 +422,7 @@ const styles = StyleSheet.create({
     flex: 1.25,
     height: 48,
     borderRadius: 14,
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#EA580C',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -399,15 +433,15 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 14,
-    backgroundColor: UI.midnightSurface,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: UI.midnightBorder,
+    borderColor: '#FED7AA',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
   },
-  heroSecondaryText: { fontSize: 13.5, fontWeight: '700', color: '#E2E8F0' },
+  heroSecondaryText: { fontSize: 13.5, fontWeight: '800', color: '#EA580C' },
   metricsRow: { flexDirection: 'row', gap: 10 },
   metricCard: {
     flex: 1,
@@ -495,9 +529,10 @@ const styles = StyleSheet.create({
   escalationNoticeSub: { fontSize: 11.5, color: '#B45309', marginTop: 1 },
   secondaryCard: {
     ...UI.card,
+    ...UI.shadow,
     padding: 16,
-    borderStyle: 'dashed',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#FED7AA',
+    backgroundColor: '#FFF7ED',
     gap: 8,
   },
   secondaryBadge: {
@@ -505,25 +540,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
   },
-  secondaryBadgeText: { fontSize: 10, fontWeight: '800', color: COLORS.primary },
-  secondaryTitle: { fontSize: 15, fontWeight: '800', color: COLORS.navy },
-  secondarySub: { fontSize: 12.5, lineHeight: 18, color: COLORS.muted },
+  secondaryBadgeText: { fontSize: 10, fontWeight: '800', color: '#EA580C' },
+  secondaryTitle: { fontSize: 16, fontWeight: '900', color: '#0F172A' },
+  secondarySub: { fontSize: 12.5, lineHeight: 18, color: '#475569' },
   secondaryBtn: {
     marginTop: 4,
-    height: 44,
+    height: 46,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#EA580C',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
   },
-  secondaryBtnText: { fontSize: 13, fontWeight: '800', color: COLORS.primary },
+  secondaryBtnText: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' },
 });

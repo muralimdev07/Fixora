@@ -32,7 +32,6 @@ import { ModeSelectionScreen } from '@/screens/ModeSelectionScreen';
 import { ProfileScreen } from '@/screens/ProfileScreen';
 import { RaiseComplaintScreen } from '@/screens/RaiseComplaintScreen';
 import { RegisterScreen } from '@/screens/RegisterScreen';
-import { ShopsScreen } from '@/screens/ShopsScreen';
 import { TechnicianAuthScreen } from '@/screens/TechnicianAuthScreen';
 import { TechnicianLoginScreen } from '@/screens/TechnicianLoginScreen';
 import { TechnicianRegisterScreen } from '@/screens/TechnicianRegisterScreen';
@@ -73,8 +72,7 @@ function CustomerTabsNavigator() {
           let iconName: keyof typeof Ionicons.glyphMap = focused ? 'home' : 'home-outline';
           if (route.name === 'Dashboard') iconName = focused ? 'home' : 'home-outline';
           else if (route.name === 'Assistant') iconName = focused ? 'chatbubbles' : 'chatbubbles-outline';
-          else if (route.name === 'Shops') iconName = focused ? 'location' : 'location-outline';
-          else if (route.name === 'History') iconName = focused ? 'ticket' : 'ticket-outline';
+          else if (route.name === 'History') iconName = focused ? 'time' : 'time-outline';
           else if (route.name === 'Profile') iconName = focused ? 'person' : 'person-outline';
           return <Ionicons name={iconName} size={size} color={color} />;
         },
@@ -93,12 +91,7 @@ function CustomerTabsNavigator() {
       <CustomerTabs.Screen
         name="History"
         component={HistoryScreen}
-        options={{ title: 'Tickets' }}
-      />
-      <CustomerTabs.Screen
-        name="Shops"
-        component={ShopsScreen}
-        options={{ title: 'Service' }}
+        options={{ title: 'History' }}
       />
       <CustomerTabs.Screen name="Profile" component={ProfileScreen} />
     </CustomerTabs.Navigator>
@@ -165,19 +158,17 @@ function SplashView() {
 
   return (
     <View style={styles.splash}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Animated.View style={[styles.splashContent, { opacity: fadeAnim }]}>
         <FixoraBotMascot size="lg" showOrbits={false} mood="happy" />
-        <Text style={styles.splashBrand}>{BRAND.name}</Text>
-        <Text style={styles.splashTagline}>Smart Support. Faster Resolution.</Text>
-        <Text style={styles.splashWelcome}>
-          Customer queries, manual-grounded troubleshooting, ticket tracking, and technician service coordination.
+        <Text style={styles.splashBrand}>
+          TechCare <Text style={styles.splashBrandAccent}>AI</Text>
         </Text>
 
         <View style={styles.progressTrack}>
           <Animated.View style={[styles.progressFill, { width: barWidth }]} />
         </View>
-        <Text style={styles.loaderText}>Initializing ResolveAI...</Text>
+        <Text style={styles.loaderText}>Initializing TechCare AI...</Text>
       </Animated.View>
     </View>
   );
@@ -245,7 +236,7 @@ function AdminSeparateNotice() {
       <Ionicons name="shield-checkmark-outline" size={44} color={COLORS.primary} />
       <Text style={styles.adminNoticeTitle}>Admin Dashboard is Web-Only</Text>
       <Text style={styles.adminNoticeSub}>
-        ResolveAI Admin Operations remain separate from mobile Customer and Technician portals. Please use the ResolveAI Web Dashboard for admin tools or sign in with a Customer or Technician account.
+        TechCare AI Admin Operations remain separate from mobile Customer and Technician portals. Please use the TechCare AI Web Dashboard for admin tools or sign in with a Customer or Technician account.
       </Text>
       <Pressable onPress={logout} style={styles.adminSignOutBtn}>
         <Text style={styles.adminSignOutText}>Sign Out to Welcome Screen</Text>
@@ -321,33 +312,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   splashBrand: {
-    marginTop: 12,
-    fontSize: 30,
+    marginTop: 14,
+    fontSize: 32,
     fontWeight: '900',
-    color: '#F8FAFC',
-    letterSpacing: 1.2,
+    color: '#0F172A',
+    letterSpacing: 0.8,
   },
-  splashTagline: {
-    marginTop: 4,
-    fontSize: 13,
-    fontWeight: '700',
-    color: UI.midnightGlow,
-    letterSpacing: 0.4,
-  },
-  splashWelcome: {
-    marginTop: 12,
-    fontSize: 14,
-    lineHeight: 20,
-    color: UI.midnightTextMuted,
-    textAlign: 'center',
-    maxWidth: 290,
+  splashBrandAccent: {
+    color: '#EA580C',
   },
   progressTrack: {
-    marginTop: 28,
-    width: 148,
+    marginTop: 24,
+    width: 156,
     height: 4,
     borderRadius: 99,
-    backgroundColor: 'rgba(148, 163, 184, 0.2)',
+    backgroundColor: 'rgba(234, 88, 12, 0.16)',
     overflow: 'hidden',
   },
   progressFill: {
@@ -357,9 +336,9 @@ const styles = StyleSheet.create({
   },
   loaderText: {
     marginTop: 10,
-    fontSize: 12,
-    color: UI.midnightTextMuted,
-    fontWeight: '600',
+    fontSize: 12.5,
+    color: '#475569',
+    fontWeight: '700',
   },
   adminNoticeWrap: {
     flex: 1,

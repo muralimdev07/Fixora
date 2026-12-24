@@ -37,7 +37,7 @@ const upload = multer({
   },
 });
 
-function optionalSingleImageUpload(req, res, next) {
+export function optionalSingleImageUpload(req, res, next) {
   const contentType = String(req.headers['content-type'] || '').toLowerCase();
   if (!contentType.includes('multipart/form-data')) {
     return next();

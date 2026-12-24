@@ -17,6 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { FixoraBotMascot } from '@/components/FixoraBotMascot';
 import {
   COLORS,
   QUICK_DIAGNOSIS_PROMPTS,
@@ -99,6 +100,60 @@ export function RaiseComplaintScreen({ navigation, route }: Props) {
     }
   };
 
+  const submitComplaint = async (confirmRecurrence = false) => {
+    if (submitting || !token) return;
+    setSubmitting(true);
+    try {
+      const res = await submitMobileComplaintApi(token, {
+        applianceType,
+        brand,
+        model: model.trim(),
+        description: description.trim(),
+        confirmRecurrence,
+        image: attachedImage,
+      });
+      if (res.recurrenceConfirmationNeeded && !confirmRecurrence) {
+        Alert.alert(
+          'Previous Resolved Ticket Found',
+          res.message,
+          [
+            {
+              text: 'View Old Ticket',
+              style: 'cancel',
+              onPress: () => {
+                if (res.ticket?.id) {
+                  navigation.replace('ComplaintDetail', {
+                    complaintId: res.ticket.id,
+                  });
+                }
+              },
+            },
+            {
+              text: 'Yes, Same Issue Returned',
+              onPress: () => {
+                void submitComplaint(true);
+              },
+            },
+          ]
+        );
+        return;
+      }
+      if (res.ticket?.id) {
+        navigation.replace('ComplaintDetail', {
+          complaintId: res.ticket.id,
+        });
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to submit complaint. Please verify backend and AI service are running.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (submitting) return;
     setError(null);
@@ -112,27 +167,7 @@ export function RaiseComplaintScreen({ navigation, route }: Props) {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const res = await submitMobileComplaintApi(token, {
-        applianceType,
-        brand,
-        model: model.trim(),
-        description: description.trim(),
-        image: attachedImage,
-      });
-      navigation.replace('ComplaintDetail', {
-        complaintId: res.ticket.id,
-      });
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to submit complaint. Please verify backend and AI service are running.'
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    await submitComplaint(false);
   };
 
   return (
@@ -145,7 +180,7 @@ export function RaiseComplaintScreen({ navigation, route }: Props) {
         <View style={styles.flex}>
           <Text style={styles.headerTitle}>Raise a Complaint</Text>
           <Text style={styles.headerSub}>
-            ResolveAI 5-Agent Triage • Manual RAG &amp; Ticket Tracking
+            TechCare AI 5-Agent Triage • Manual RAG &amp; Ticket Tracking
           </Text>
         </View>
       </View>
@@ -165,6 +200,16 @@ export function RaiseComplaintScreen({ navigation, route }: Props) {
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
+
+          <View style={styles.aiAgentIntroCard}>
+            <FixoraBotMascot size="sm" showOrbits={false} mood="happy" />
+            <View style={styles.flex}>
+              <Text style={styles.aiAgentIntroTitle}>TechCare AI 5-Agent Diagnosis</Text>
+              <Text style={styles.aiAgentIntroSub}>
+                Describe your appliance issue and tap Analyze to get verified troubleshooting, safety risk check, and instant ticket tracking.
+              </Text>
+            </View>
+          </View>
 
           {/* Appliance Category */}
           <View style={styles.card}>
@@ -261,7 +306,7 @@ export function RaiseComplaintScreen({ navigation, route }: Props) {
               4. Optional Photo Attachment (Secondary Vision Support)
             </Text>
             <Text style={styles.optionalSub}>
-              Attach a photo if you want ResolveAI Vision to read visible error codes or exterior symptoms before passing context to the complaint agents. Hidden internal faults cannot be confirmed from photos alone.
+              Attach a photo if you want TechCare AI Vision to read visible error codes or exterior symptoms before passing context to the complaint agents. Hidden internal faults cannot be confirmed from photos alone.
             </Text>
 
             {attachedImage ? (
@@ -303,12 +348,12 @@ export function RaiseComplaintScreen({ navigation, route }: Props) {
             {submitting ? (
               <>
                 <ActivityIndicator size="small" color="#FFFFFF" />
-                <Text style={styles.submitBtnText}>Submitting to ResolveAI Agents...</Text>
+                <Text style={styles.submitBtnText}>Analyzing with TechCare AI Agents...</Text>
               </>
             ) : (
               <>
-                <Ionicons name="send" size={17} color="#FFFFFF" />
-                <Text style={styles.submitBtnText}>Submit Complaint &amp; Create Ticket</Text>
+                <Ionicons name="sparkles" size={17} color="#FFFFFF" />
+                <Text style={styles.submitBtnText}>Analyze &amp; Submit Complaint</Text>
               </>
             )}
           </Pressable>
@@ -353,6 +398,18 @@ const styles = StyleSheet.create({
     borderColor: '#FECACA',
   },
   errorText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#B91C1C' },
+  aiAgentIntroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 13,
+    borderRadius: 16,
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+  },
+  aiAgentIntroTitle: { fontSize: 14.5, fontWeight: '800', color: '#0F172A' },
+  aiAgentIntroSub: { fontSize: 12, lineHeight: 17, color: '#475569', marginTop: 2 },
   card: { ...UI.card, ...UI.shadow, padding: 16, gap: 10 },
   sectionLabel: { fontSize: 14.5, fontWeight: '800', color: COLORS.navy },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

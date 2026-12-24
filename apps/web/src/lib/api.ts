@@ -67,6 +67,39 @@ export interface KnowledgeDocumentRecord {
   createdAt: string;
 }
 
+export interface WebDiagnosisAnalysis {
+  selected_appliance?: string;
+  appliance_type: string;
+  condition_classification: 'visible_damage' | 'normal_condition' | 'uncertain' | 'unrelated_image' | string;
+  fault_category: string;
+  visible_observations: string[];
+  identified_components?: string[];
+  possible_faults: string[];
+  potential_causes?: string[];
+  recommended_next_steps?: string[];
+  safety_risk?: {
+    level: 'low' | 'moderate' | 'high' | 'critical' | string;
+    hazards?: string[];
+    immediate_actions?: string[];
+    summary?: string;
+  };
+  repair_priority?: {
+    level: string;
+    reason?: string;
+  };
+  missing_information?: {
+    missing_details?: string[];
+    follow_up_questions?: string[];
+  };
+  confidenceAndLimitations?: {
+    confidenceLevel: string;
+    summary: string;
+    limitations: string[];
+  };
+  safetyWarnings?: string[];
+  professional_help_required?: boolean;
+}
+
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -91,7 +124,7 @@ async function apiRequest<T>(
     });
   } catch {
     throw new Error(
-      `Unable to reach ResolveAI backend at ${API_BASE_URL}. Ensure the Node.js server is running.`
+      `Unable to reach TechCare AI backend at ${API_BASE_URL}. Ensure the Node.js server is running.`
     );
   }
 
@@ -118,8 +151,12 @@ export const webApi = {
     fullName: string;
     email: string;
     password: string;
+    phone?: string;
     role?: 'customer' | 'technician' | 'admin';
     adminInviteCode?: string;
+    serviceArea?: string;
+    applianceExpertise?: string[];
+    brandExpertise?: string[];
   }) {
     return apiRequest<AuthResponse>('/api/auth/register', {
       method: 'POST',
@@ -164,6 +201,7 @@ export const webApi = {
       brand: string;
       model: string;
       description: string;
+      confirmRecurrence?: boolean;
       imageFile?: File | null;
     }
   ) {
@@ -173,15 +211,18 @@ export const webApi = {
       form.append('brand', payload.brand);
       form.append('model', payload.model);
       form.append('description', payload.description);
+      if (payload.confirmRecurrence) {
+        form.append('confirmRecurrence', 'true');
+      }
       form.append('image', payload.imageFile);
-      return apiRequest<ComplaintSubmissionResponse>(
+      return apiRequest<ComplaintSubmissionResponse & { recurrenceConfirmationNeeded?: boolean; duplicatePrevented?: boolean }>(
         '/api/complaints',
         { method: 'POST', body: form },
         token
       );
     }
 
-    return apiRequest<ComplaintSubmissionResponse>(
+    return apiRequest<ComplaintSubmissionResponse & { recurrenceConfirmationNeeded?: boolean; duplicatePrevented?: boolean }>(
       '/api/complaints',
       {
         method: 'POST',
@@ -190,6 +231,95 @@ export const webApi = {
           brand: payload.brand,
           model: payload.model,
           description: payload.description,
+          ...(payload.confirmRecurrence ? { confirmRecurrence: true } : {}),
+        }),
+      },
+      token
+    );
+  },
+
+  analyzeImage(
+    token: string,
+    payload: {
+      applianceType: string;
+      applianceName?: string;
+      brand?: string;
+      model?: string;
+      symptoms?: string[];
+      otherProblem?: string;
+      images: File[];
+    }
+  ) {
+    const form = new FormData();
+    form.append('applianceType', payload.applianceType);
+    if (payload.applianceName) form.append('applianceName', payload.applianceName);
+    if (payload.brand) form.append('brand', payload.brand);
+    if (payload.model) form.append('model', payload.model);
+    if (payload.symptoms && payload.symptoms.length > 0) {
+      form.append('symptoms', JSON.stringify(payload.symptoms));
+    }
+    if (payload.otherProblem) form.append('otherProblem', payload.otherProblem);
+    for (const file of payload.images.slice(0, 3)) {
+      form.append('images', file);
+    }
+    return apiRequest<{
+      message: string;
+      modelUsed?: string;
+      analysis: WebDiagnosisAnalysis;
+    }>('/api/diagnosis/analyze', { method: 'POST', body: form }, token);
+  },
+
+  askAssistant(
+    token: string,
+    payload: {
+      question: string;
+      conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
+      applianceType?: string;
+      brand?: string;
+      imageFile?: File | null;
+    }
+  ) {
+    if (payload.imageFile) {
+      const form = new FormData();
+      form.append('question', payload.question);
+      if (payload.applianceType) form.append('applianceType', payload.applianceType);
+      if (payload.brand) form.append('brand', payload.brand);
+      if (payload.conversationHistory && payload.conversationHistory.length > 0) {
+        form.append('conversationHistory', JSON.stringify(payload.conversationHistory));
+      }
+      form.append('image', payload.imageFile);
+      return apiRequest<{
+        answer: string;
+        intent: string;
+        detectedAppliance?: string;
+        detectedBrand?: string | null;
+        safetyWarning?: string;
+        followUpQuestions?: string[];
+        ragSources?: Array<{ title?: string; brand?: string; citationScope?: string }>;
+        groundedBy?: string;
+        recommendFormalComplaint?: boolean;
+      }>('/api/assistant/ask', { method: 'POST', body: form }, token);
+    }
+
+    return apiRequest<{
+      answer: string;
+      intent: string;
+      detectedAppliance?: string;
+      detectedBrand?: string | null;
+      safetyWarning?: string;
+      followUpQuestions?: string[];
+      ragSources?: Array<{ title?: string; brand?: string; citationScope?: string }>;
+      groundedBy?: string;
+      recommendFormalComplaint?: boolean;
+    }>(
+      '/api/assistant/ask',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          question: payload.question,
+          conversationHistory: payload.conversationHistory || [],
+          applianceType: payload.applianceType || '',
+          brand: payload.brand || '',
         }),
       },
       token

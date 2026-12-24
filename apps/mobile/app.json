@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "ResolveAI",
+    "name": "TechCare AI",
     "slug": "fixora-ai",
-    "scheme": "resolveai",
+    "scheme": "techcareai",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -24,8 +24,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "FIXORA AI needs photo library access so you can upload appliance images for fault diagnosis.",
-          "cameraPermission": "FIXORA AI needs camera access so you can capture appliance photos for fault diagnosis."
+          "photosPermission": "TechCare AI needs photo library access so you can upload appliance images for fault diagnosis.",
+          "cameraPermission": "TechCare AI needs camera access so you can capture appliance photos for fault diagnosis."
         }
       ],
       "expo-av"

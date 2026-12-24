@@ -1902,3 +1902,82 @@ test('Follow-up refinement: validates followUpAnswers & previousDiagnosis, prese
   assert.equal(threeAnswerReusedRes.evidence_sources_used.follow_up_answers_count, 3);
   assert.equal(threeAnswerReusedRes.newly_received_evidence.follow_up_answers.length, 3);
 });
+
+test('normalizeAndGuardAnalysis reports exact detected object name when detected_appliance_id is unrelated_image', () => {
+  const result = normalizeAndGuardAnalysis(
+    {
+      appliance_type: 'television',
+      detected_appliance_id: 'unrelated_image',
+      condition_classification: 'unrelated_image',
+      fault_category: 'unrelated_image',
+      visible_observations: ['A black flat-screen smart television mounted on a wall.'],
+      identified_components: ['screen'],
+      possible_faults: ['Possibility: Drain pump failure'],
+      potential_causes: ['Possibility: Drum motor jam'],
+      recommended_next_steps: ['Check TV power'],
+      missing_information: {
+        missing_details: [],
+        follow_up_questions: [],
+      },
+      confidence_and_limitations: {
+        confidence_level: 'high',
+        summary: 'Clear image of a television.',
+        limitations: [],
+      },
+    },
+    {
+      applianceType: 'washing_machine',
+      hasImage: true,
+    }
+  );
+
+  assert.equal(result.condition_classification, 'unrelated_image');
+  assert.equal(result.fault_category, 'unrelated_image');
+  assert.equal(result.possible_faults.length, 0);
+  assert.equal(result.possibleVisibleFaults.length, 0);
+  assert.equal(result.potentialCauses.length, 0);
+  assert.ok(
+    result.missing_information.missing_details.some((item) => /Television/i.test(item)),
+    `Expected missing_details to name Television, got: ${JSON.stringify(result.missing_information.missing_details)}`
+  );
+  assert.doesNotMatch(
+    result.confidenceAndLimitations.limitations.join(' '),
+    /different or unrelated object/i
+  );
+});
+
+test('normalizeAndGuardAnalysis enforces uncertain + low confidence when multiple photos conflict', () => {
+  const result = normalizeAndGuardAnalysis(
+    {
+      appliance_type: 'washing_machine',
+      detected_appliance_id: 'washing_machine',
+      condition_classification: 'visible_damage',
+      fault_category: 'door_seal_damage',
+      visible_observations: [
+        'Photo 1 shows a front-load washing machine door seal tear, while Photo 2 shows a conflicting view of a different unit.',
+      ],
+      identified_components: ['door_seal'],
+      possible_faults: ['Possibility: Door boot tear'],
+      supporting_evidence: [],
+      missing_information: { missing_details: [], follow_up_questions: [] },
+      verification_status: 'unverified_visual_assessment',
+      confidence_and_limitations: {
+        confidenceLevel: 'high',
+        summary: 'Conflicting views submitted.',
+        limitations: ['Two different appliances appear in the uploaded images.'],
+      },
+    },
+    {
+      applianceType: 'washing_machine',
+      hasImage: true,
+      imageCount: 2,
+    }
+  );
+
+  assert.equal(result.condition_classification, 'uncertain');
+  assert.equal(result.verification_status, 'insufficient_evidence');
+  assert.equal(result.confidenceAndLimitations.confidenceLevel, 'low');
+  assert.ok(
+    result.missing_information.missing_details.some((item) => /conflicting views|different units/i.test(item))
+  );
+});

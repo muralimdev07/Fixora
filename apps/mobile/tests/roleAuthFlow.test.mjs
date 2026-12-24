@@ -22,7 +22,12 @@ test('Welcome -> Mode Selection -> Separate Customer and Technician Auth & Role-
   const authCtxSrc = readMobileFile('src/context/AuthContext.tsx');
   const techDashSrc = readMobileFile('src/screens/technician/TechnicianDashboardScreen.tsx');
 
-  // 1. Welcome screen has ResolveAI tagline & Get Started, no direct login form
+  // 1. Welcome screen has robot-rise intro animation + slide showcase, ResolveAI tagline & Get Started, no direct login form
+  assert.ok(landingSrc.includes('mascotTranslateY'));
+  assert.ok(landingSrc.includes('contentOpacity'));
+  assert.ok(landingSrc.includes('WELCOME_SLIDES'));
+  assert.ok(landingSrc.includes('pagingEnabled'));
+  assert.ok(landingSrc.includes('activeSlide'));
   assert.ok(landingSrc.includes('Smart Support. Faster Resolution.'));
   assert.ok(landingSrc.includes('Get Started'));
   assert.ok(landingSrc.includes("navigation.navigate('ModeSelection')"));
@@ -34,6 +39,15 @@ test('Welcome -> Mode Selection -> Separate Customer and Technician Auth & Role-
   assert.ok(modeSrc.includes('Technician Mode'));
   assert.ok(modeSrc.includes('Continue as Technician'));
   assert.ok(!modeSrc.includes('Admin Mode'));
+  assert.ok(!modeSrc.includes('Shop'));
+  const dashSrc = readMobileFile('src/screens/DashboardScreen.tsx');
+  const detailSrc = readMobileFile('src/screens/ComplaintDetailScreen.tsx');
+  assert.ok(!dashSrc.includes('Find a Registered Technician'));
+  assert.ok(!dashSrc.includes('Need Technician'));
+  assert.ok(detailSrc.includes('Need Technician'));
+  assert.ok(detailSrc.includes('isEscalatedTicket'));
+  assert.ok(detailSrc.includes('listAvailableTechniciansApi'));
+  assert.ok(detailSrc.includes('!isTerminalTicket && isEscalatedTicket'));
 
   // 3. Separate Customer Auth screens & required Customer Sign Up fields
   assert.ok(custAuthSrc.includes('Customer Sign In'));

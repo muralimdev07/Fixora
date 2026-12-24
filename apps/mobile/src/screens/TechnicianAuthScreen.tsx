@@ -35,7 +35,7 @@ export function TechnicianAuthScreen({ navigation }: Props) {
             <Ionicons name="construct-outline" size={14} color={TECH_ACCENT} />
             <Text style={styles.badgeText}>TECHNICIAN PORTAL AUTHENTICATION</Text>
           </View>
-          <Text style={styles.title}>ResolveAI for Technicians</Text>
+          <Text style={styles.title}>TechCare AI for Technicians</Text>
           <Text style={styles.subtitle}>
             Sign in with your technician credentials or register your appliance &amp; brand expertise to receive customer service bookings and manage repair progress.
           </Text>

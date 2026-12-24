@@ -25,18 +25,6 @@ export interface DiagnosisRecord {
   status: 'Analyzed' | 'Repair Booked' | 'Resolved';
 }
 
-export interface RepairShop {
-  id: string;
-  name: string;
-  specialty: string;
-  distance: string;
-  rating: number;
-  reviewCount: number;
-  availability: string;
-  verified: boolean;
-  address: string;
-}
-
 export interface RepairHistoryEntry {
   id: string;
   appliance: string;
@@ -70,7 +58,20 @@ export type ResolveApplianceType =
   | 'television'
   | 'other_appliance';
 
-export type ComplaintStatus = 'Open' | 'In Progress' | 'Escalated' | 'Resolved';
+export type ComplaintStatus =
+  | 'Open'
+  | 'Assigned'
+  | 'In Progress'
+  | 'Awaiting Customer Confirmation'
+  | 'Escalated'
+  | 'Resolved'
+  | 'Closed';
+export type EscalationStatus = 'none' | 'escalated';
+export type CustomerConfirmationStatus =
+  | 'not_requested'
+  | 'pending'
+  | 'confirmed'
+  | 'rejected';
 export type ComplaintPriority = 'low' | 'medium' | 'high' | 'critical';
 export type SafetyRiskLevel = 'low' | 'moderate' | 'high' | 'critical';
 
@@ -84,12 +85,23 @@ export interface KnowledgeSourceCitation {
   sourceAttribution: string;
   snippet: string;
   relevanceScore?: number;
+  compatibility?: string;
+  brandCompatible?: boolean;
+  modelMatch?: boolean;
+  matchedFaultTerms?: string[];
 }
 
 export interface AgentTraceStep {
   agent: string;
+  responsibility?: string;
+  status?: string;
+  operation?: string;
+  evidence?: string;
   summary: string;
   decision?: string;
+  explanation?: string;
+  output_to_next_agent?: string;
+  result?: string;
 }
 
 export interface ComplaintMessageItem {
@@ -118,9 +130,32 @@ export interface ComplaintRecord {
   priority: ComplaintPriority;
   safetyRisk: SafetyRiskLevel;
   status: ComplaintStatus;
+  escalationStatus?: EscalationStatus;
+  customerConfirmationStatus?: CustomerConfirmationStatus;
+  assignedQueue?: string | null;
+  technicianAssignmentStatus?: string | null;
+  customerNotificationStatus?: string | null;
+  diagnosisConfidence?: string | null;
   repeatCount: number;
   parentTicketId?: number | null;
+  parentTicketCode?: string | null;
+  parentIssueSummary?: string | null;
+  parentSolutionSummary?: string | null;
   aiSolutionSummary?: string | null;
+  latestBooking?: {
+    bookingCode: string;
+    status: string;
+    preferredDate?: string | null;
+    technicianName?: string | null;
+    serviceArea?: string | null;
+    technicianNotes?: string | null;
+  } | null;
+  agent2Summary?: {
+    relationship?: string | null;
+    explanation?: string | null;
+    result?: string | null;
+    evidence?: string | null;
+  } | null;
   ragSources: KnowledgeSourceCitation[];
   visionAnalysis?: Record<string, unknown> | null;
   safetyWarnings: string[];
@@ -161,6 +196,7 @@ export interface TechnicianProfileRecord {
   serviceArea: string;
   isAvailable: boolean;
   phone?: string | null;
+  exactBrandMatch?: boolean;
 }
 
 export interface TechnicianBookingRecord {

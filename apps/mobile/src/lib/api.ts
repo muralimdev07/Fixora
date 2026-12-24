@@ -249,7 +249,7 @@ function buildUnreachableMessage(targetUrl: string): string {
     devHintUrl && devHintUrl !== targetUrl
       ? ` Detected Metro host URL: ${devHintUrl}.`
       : '';
-  return `Unable to reach ResolveAI server at ${targetUrl}. Ensure the backend is running on port 5000, both devices are on the same Wi-Fi without AP isolation, and Windows Firewall allows TCP 5000.${mismatchHint}`;
+  return `Unable to reach TechCare AI server at ${targetUrl}. Ensure the backend is running on port 5000, both devices are on the same Wi-Fi without AP isolation, and Windows Firewall allows TCP 5000.${mismatchHint}`;
 }
 
 export async function checkBackendHealthApi(
@@ -770,6 +770,8 @@ export interface MobileComplaintAiSummary {
 
 export interface MobileComplaintSubmissionResponse {
   message: string;
+  duplicatePrevented?: boolean;
+  recurrenceConfirmationNeeded?: boolean;
   ticket: ComplaintRecord;
   messages: ComplaintMessageItem[];
   aiSummary: MobileComplaintAiSummary;
@@ -818,7 +820,7 @@ async function resolveMobileApiRequest<T>(
       if (error instanceof ApiError) throw error;
       if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
         throw new ApiError(
-          `Request timed out reaching ${baseUrl}. Ensure backend and ResolveAI Python service are running.`,
+          `Request timed out reaching ${baseUrl}. Ensure backend and TechCare AI Python service are running.`,
           0
         );
       }
@@ -872,6 +874,7 @@ export function submitMobileComplaintApi(
     brand: string;
     model?: string;
     description: string;
+    confirmRecurrence?: boolean;
     image?: { uri: string; name: string; mimeType?: string } | null;
   }
 ): Promise<MobileComplaintSubmissionResponse> {
@@ -881,6 +884,9 @@ export function submitMobileComplaintApi(
     formData.append('brand', payload.brand);
     formData.append('model', payload.model || '');
     formData.append('description', payload.description);
+    if (payload.confirmRecurrence) {
+      formData.append('confirmRecurrence', 'true');
+    }
     formData.append('image', {
       uri: payload.image.uri,
       name: payload.image.name || 'complaint-photo.jpg',
@@ -904,6 +910,7 @@ export function submitMobileComplaintApi(
         brand: payload.brand,
         model: payload.model || '',
         description: payload.description,
+        ...(payload.confirmRecurrence ? { confirmRecurrence: true } : {}),
       }),
     },
     65000
@@ -970,6 +977,7 @@ export interface MobileTechnicianProfile {
   serviceArea: string;
   isAvailable: boolean;
   phone: string | null;
+  exactBrandMatch?: boolean;
 }
 
 export interface MobileTechnicianBooking {
@@ -1072,6 +1080,77 @@ export function saveMyTechnicianProfileApi(
       body: JSON.stringify(payload),
     },
     25000
+  );
+}
+
+export interface AskAssistantRagSource {
+  title?: string;
+  brand?: string;
+  applianceType?: string;
+  citationScope?: string;
+  sourceAttribution?: string;
+}
+
+export interface AskAssistantResponse {
+  answer: string;
+  intent: string;
+  detectedAppliance?: string;
+  detectedBrand?: string | null;
+  errorCodes?: string[];
+  safetyWarning?: string;
+  followUpQuestions?: string[];
+  ragSources?: AskAssistantRagSource[];
+  groundedBy?: string;
+  recommendFormalComplaint?: boolean;
+  geminiAvailable?: boolean;
+  ragAvailable?: boolean;
+}
+
+export function askMobileAssistantApi(
+  token: string,
+  payload: {
+    question: string;
+    conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    applianceType?: string;
+    brand?: string;
+    image?: UploadImageInput | null;
+  }
+): Promise<AskAssistantResponse> {
+  if (payload.image && payload.image.uri) {
+    const form = new FormData();
+    form.append('question', payload.question);
+    if (payload.applianceType) form.append('applianceType', payload.applianceType);
+    if (payload.brand) form.append('brand', payload.brand);
+    if (payload.conversationHistory && payload.conversationHistory.length > 0) {
+      form.append('conversationHistory', JSON.stringify(payload.conversationHistory));
+    }
+    form.append('image', {
+      uri: payload.image.uri,
+      name: payload.image.name || 'assistant-photo.jpg',
+      type: payload.image.mimeType || 'image/jpeg',
+    } as unknown as Blob);
+    return resolveMobileApiRequest(
+      token,
+      '/api/assistant/ask',
+      { method: 'POST', body: form },
+      35000
+    );
+  }
+
+  return resolveMobileApiRequest(
+    token,
+    '/api/assistant/ask',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: payload.question,
+        conversationHistory: payload.conversationHistory || [],
+        applianceType: payload.applianceType || '',
+        brand: payload.brand || '',
+      }),
+    },
+    30000
   );
 }
 

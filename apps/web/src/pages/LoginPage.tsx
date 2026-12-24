@@ -46,7 +46,7 @@ export function LoginPage() {
   return (
     <AuthLayout
       title="Welcome back"
-      subtitle="Sign in to your ResolveAI Customer, Admin, or Technician portal."
+      subtitle="Sign in to your TechCare AI Customer, Admin, or Technician portal."
     >
       {error && (
         <div
@@ -132,7 +132,7 @@ export function LoginPage() {
       </form>
 
       <p className="mt-6 text-center text-xs text-slate-600">
-        New to ResolveAI?{' '}
+        New to TechCare AI?{' '}
         <Link to="/register" className="font-semibold text-brand-700 hover:underline">
           Create an account
         </Link>

@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, User, Wrench } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail, MapPin, Phone, User, Wrench } from 'lucide-react';
 import {
+  RESOLVEAI_APPLIANCES,
+  RESOLVEAI_BRANDS,
   validateConfirmPassword,
   validateEmail,
   validateFullName,
@@ -10,7 +12,7 @@ import {
 import { AuthLayout } from '@/components/AuthLayout';
 import { useAuth } from '@/context/AuthContext';
 
-type SignupRole = 'customer' | 'technician' | 'admin';
+type SignupRole = 'customer' | 'technician';
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -18,14 +20,21 @@ export function RegisterPage() {
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<SignupRole>('customer');
-  const [adminInviteCode, setAdminInviteCode] = useState('');
+  const [serviceArea, setServiceArea] = useState('');
+  const [applianceExpertise, setApplianceExpertise] = useState<string[]>(['washing_machine']);
+  const [brandExpertise, setBrandExpertise] = useState<string[]>(['Samsung', 'LG']);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const toggleSelection = (list: string[], value: string, setter: (next: string[]) => void) => {
+    setter(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -43,6 +52,21 @@ export function RegisterPage() {
       return;
     }
 
+    if (role === 'technician') {
+      if (phone.trim().length < 7) {
+        setError('Please provide a valid phone number so customers can reach you.');
+        return;
+      }
+      if (serviceArea.trim().length < 2) {
+        setError('Please enter your service area / city.');
+        return;
+      }
+      if (applianceExpertise.length === 0) {
+        setError('Select at least one appliance category you service.');
+        return;
+      }
+    }
+
     const passwordCheck = validatePassword(password, 8);
     if (!passwordCheck.valid) {
       setError(passwordCheck.error || 'Invalid password.');
@@ -55,17 +79,26 @@ export function RegisterPage() {
       return;
     }
 
-    if (role === 'admin' && !adminInviteCode.trim()) {
-      setError('Admin invite code is required to register as Admin Operations.');
-      return;
-    }
-
     setSubmitting(true);
     try {
-      await registerWithEmail(fullName, email, password, role, adminInviteCode);
-      if (role === 'admin') {
-        navigate('/admin', { replace: true });
-      } else if (role === 'technician') {
+      await registerWithEmail(
+        fullName,
+        email,
+        password,
+        role,
+        undefined,
+        role === 'technician'
+          ? {
+              phone: phone.trim(),
+              serviceArea: serviceArea.trim(),
+              applianceExpertise,
+              brandExpertise,
+            }
+          : phone.trim()
+            ? { phone: phone.trim() }
+            : undefined
+      );
+      if (role === 'technician') {
         navigate('/technician', { replace: true });
       } else {
         navigate('/dashboard', { replace: true });
@@ -79,7 +112,7 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your ResolveAI account"
+      title="Create your TechCare AI account"
       subtitle="Join as a customer for AI complaint resolution or register as a service technician."
     >
       {error && (
@@ -94,13 +127,12 @@ export function RegisterPage() {
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-700">Account Portal Role</label>
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
+          <label className="block text-xs font-semibold text-slate-700">Select Mode</label>
+          <div className="mt-1.5 grid grid-cols-2 gap-2">
             {(
               [
-                { id: 'customer', label: 'Customer' },
-                { id: 'technician', label: 'Technician' },
-                { id: 'admin', label: 'Admin Ops' },
+                { id: 'customer', label: 'Customer Mode' },
+                { id: 'technician', label: 'Technician Mode' },
               ] as const
             ).map((opt) => (
               <button
@@ -119,32 +151,100 @@ export function RegisterPage() {
           </div>
         </div>
 
-        {role === 'admin' && (
-          <div>
-            <label htmlFor="admin-code" className="block text-xs font-semibold text-slate-700">
-              Admin Invite Code
-            </label>
-            <div className="relative mt-1.5">
-              <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                id="admin-code"
-                type="text"
-                value={adminInviteCode}
-                onChange={(e) => setAdminInviteCode(e.target.value)}
-                disabled={submitting}
-                placeholder="Configured ADMIN_INVITE_CODE"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:opacity-60"
-              />
-            </div>
-          </div>
-        )}
-
         {role === 'technician' && (
-          <div className="flex items-start gap-2 rounded-xl border border-cyan-200 bg-cyan-50/70 p-3 text-xs text-cyan-900">
-            <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-cyan-700" />
-            <span>
-              After registering, you can configure your appliance &amp; brand expertise and service area inside the Technician Portal.
-            </span>
+          <div className="space-y-3 rounded-xl border border-cyan-200 bg-cyan-50/70 p-3.5 text-xs text-cyan-950">
+            <div className="flex items-start gap-2">
+              <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-cyan-700" />
+              <span>
+                Your expertise and service area will be saved in Technician Mode so matching customers can find and book you.
+              </span>
+            </div>
+
+            <div>
+              <label htmlFor="tech-phone" className="block text-[11px] font-semibold text-slate-700">
+                Phone Number
+              </label>
+              <div className="relative mt-1">
+                <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="tech-phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  disabled={submitting}
+                  placeholder="9876543210"
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-brand-600 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="tech-area" className="block text-[11px] font-semibold text-slate-700">
+                Service Area / City
+              </label>
+              <div className="relative mt-1">
+                <MapPin className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="tech-area"
+                  type="text"
+                  value={serviceArea}
+                  onChange={(e) => setServiceArea(e.target.value)}
+                  disabled={submitting}
+                  placeholder="e.g. Chennai Central"
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-brand-600 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-semibold text-slate-700">
+                Appliance Expertise
+              </span>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {RESOLVEAI_APPLIANCES.map((app) => {
+                  const active = applianceExpertise.includes(app.id);
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() => toggleSelection(applianceExpertise, app.id, setApplianceExpertise)}
+                      className={`rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                        active
+                          ? 'border-teal-600 bg-teal-600 text-white'
+                          : 'border-slate-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      {app.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-semibold text-slate-700">
+                Supported Brands
+              </span>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {RESOLVEAI_BRANDS.map((b) => {
+                  const active = brandExpertise.includes(b);
+                  return (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => toggleSelection(brandExpertise, b, setBrandExpertise)}
+                      className={`rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                        active
+                          ? 'border-slate-800 bg-slate-800 text-white'
+                          : 'border-slate-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      {b}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
 

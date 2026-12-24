@@ -14,6 +14,7 @@ import {
 import {
   RESOLVEAI_APPLIANCES,
   RESOLVEAI_BRANDS,
+  formatCompactAgentTrace,
   type AdminDashboardMetrics,
   type ComplaintRecord,
   type ComplaintStatus,
@@ -26,9 +27,12 @@ type AdminTab = 'complaints' | 'knowledge';
 
 const STATUS_BADGE: Record<ComplaintStatus, string> = {
   Open: 'bg-blue-50 text-blue-700 ring-blue-200',
+  Assigned: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
   'In Progress': 'bg-cyan-50 text-cyan-700 ring-cyan-200',
+  'Awaiting Customer Confirmation': 'bg-sky-50 text-sky-700 ring-sky-200',
   Escalated: 'bg-amber-50 text-amber-800 ring-amber-200',
   Resolved: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  Closed: 'bg-slate-100 text-slate-700 ring-slate-300',
 };
 
 export function AdminDashboardPage() {
@@ -65,7 +69,7 @@ export function AdminDashboardPage() {
   const [kbBrand, setKbBrand] = useState('Samsung');
   const [kbModel, setKbModel] = useState('');
   const [kbCategory, setKbCategory] = useState('troubleshooting');
-  const [kbSource, setKbSource] = useState('ResolveAI Manufacturer Service Bulletin');
+  const [kbSource, setKbSource] = useState('TechCare AI Manufacturer Service Bulletin');
   const [kbContent, setKbContent] = useState('');
   const [ingesting, setIngesting] = useState(false);
 
@@ -112,10 +116,17 @@ export function AdminDashboardPage() {
     loadData();
   }, [loadData]);
 
-  const handleSelectTicket = (ticket: ComplaintRecord) => {
+  const handleSelectTicket = async (ticket: ComplaintRecord) => {
     setSelectedTicket(ticket);
     setNextStatus(ticket.status);
     setAdminNote('');
+    if (!token) return;
+    try {
+      const detail = await webApi.getComplaint(token, ticket.id);
+      setSelectedTicket(detail.complaint);
+    } catch {
+      // Keep summary ticket loaded if detail fetch fails transiently
+    }
   };
 
   const handleUpdateStatus = async (e: FormEvent) => {
@@ -190,7 +201,7 @@ export function AdminDashboardPage() {
     return (
       <PortalLayout
         title="Admin Operations Dashboard"
-        subtitle="Restricted to ResolveAI Admin Operations accounts."
+        subtitle="Restricted to TechCare AI Admin Operations accounts."
       >
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
           <p className="font-bold">Admin role required</p>
@@ -391,9 +402,12 @@ export function AdminDashboardPage() {
               >
                 <option value="">All Statuses</option>
                 <option value="Open">Open</option>
+                <option value="Assigned">Assigned</option>
                 <option value="In Progress">In Progress</option>
+                <option value="Awaiting Customer Confirmation">Awaiting Customer Confirmation</option>
                 <option value="Escalated">Escalated</option>
                 <option value="Resolved">Resolved</option>
+                <option value="Closed">Closed</option>
               </select>
 
               <select
@@ -528,6 +542,49 @@ export function AdminDashboardPage() {
                     <p className="mt-1 text-xs text-slate-600">
                       Customer: {selectedTicket.customerName} ({selectedTicket.customerEmail})
                     </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Filed: {new Date(selectedTicket.createdAt).toLocaleString()}
+                      {selectedTicket.resolvedAt
+                        ? ` • Resolved: ${new Date(selectedTicket.resolvedAt).toLocaleString()}`
+                        : ''}
+                    </p>
+                    {selectedTicket.parentTicketCode && (
+                      <p className="mt-1.5 rounded-lg border border-purple-200 bg-purple-50 p-2 text-[11px] text-purple-900">
+                        <strong>Linked Parent Ticket:</strong> {selectedTicket.parentTicketCode} —{' '}
+                        {selectedTicket.parentSolutionSummary ||
+                          selectedTicket.parentIssueSummary ||
+                          'No recorded prior solution'}
+                      </p>
+                    )}
+                    {selectedTicket.latestBooking?.technicianNotes && (
+                      <p className="mt-1.5 rounded-lg border border-teal-200 bg-teal-50 p-2 text-[11px] text-teal-900">
+                        <strong>Technician Remarks ({selectedTicket.latestBooking.status}):</strong>{' '}
+                        {selectedTicket.latestBooking.technicianNotes}
+                      </p>
+                    )}
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
+                        Escalation: {selectedTicket.escalationStatus || 'none'}
+                      </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
+                        Confirmation: {selectedTicket.customerConfirmationStatus || 'not_requested'}
+                      </span>
+                      {selectedTicket.assignedQueue && (
+                        <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-800">
+                          Queue: {selectedTicket.assignedQueue}
+                        </span>
+                      )}
+                      {selectedTicket.technicianAssignmentStatus && (
+                        <span className="rounded bg-teal-50 px-2 py-0.5 text-teal-800">
+                          Tech: {selectedTicket.technicianAssignmentStatus}
+                        </span>
+                      )}
+                      {selectedTicket.diagnosisConfidence && (
+                        <span className="rounded bg-sky-50 px-2 py-0.5 text-sky-800">
+                          Confidence: {selectedTicket.diagnosisConfidence}
+                        </span>
+                      )}
+                    </div>
                     {selectedTicket.escalatedReason && (
                       <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
                         Escalation trigger: {selectedTicket.escalatedReason}
@@ -538,15 +595,62 @@ export function AdminDashboardPage() {
                   {selectedTicket.agentTrace?.length > 0 && (
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <p className="text-[11px] font-bold uppercase text-slate-600">
-                        Agent Decisions
+                        5-Agent Execution Trace &amp; Inspector
                       </p>
-                      <ul className="mt-2 space-y-1.5 text-[11px] text-slate-700">
-                        {selectedTicket.agentTrace.map((t, i) => (
-                          <li key={i}>
-                            <strong>{t.agent}:</strong> {t.summary}
+                      <ul className="mt-2 space-y-2 text-[11px] text-slate-700">
+                        {formatCompactAgentTrace(selectedTicket.agentTrace).map((step, i) => (
+                          <li key={i} className="rounded-lg bg-white p-2.5 ring-1 ring-slate-200/80 space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <strong className="text-slate-900">{step.title}</strong>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  step.tone === 'escalated'
+                                    ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
+                                    : step.tone === 'repeat'
+                                      ? 'bg-purple-50 text-purple-800 ring-1 ring-purple-200'
+                                      : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                                }`}
+                              >
+                                {step.statusLabel}
+                              </span>
+                            </div>
+                            <p className="text-slate-600">{step.explanation}</p>
+                            <p className="font-mono text-[10px] font-semibold text-brand-800">
+                              Result: {step.result}
+                            </p>
+                            <details className="pt-1 text-[10.5px] text-slate-600">
+                              <summary className="cursor-pointer font-semibold text-brand-700">
+                                Technical Inspector (Evidence &amp; Handoff)
+                              </summary>
+                              <div className="mt-1.5 space-y-1 border-t border-slate-100 pt-1.5">
+                                <p><strong>Responsibility:</strong> {step.responsibility}</p>
+                                <p><strong>Operation:</strong> {step.operation}</p>
+                                <p><strong>Evidence:</strong> {step.evidence}</p>
+                                <p><strong>Decision:</strong> {step.decision}</p>
+                                <p><strong>Output to Next Agent:</strong> {step.outputToNextAgent}</p>
+                              </div>
+                            </details>
                           </li>
                         ))}
                       </ul>
+                    </div>
+                  )}
+
+                  {selectedTicket.messages && selectedTicket.messages.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <p className="text-[11px] font-bold uppercase text-slate-600">
+                        Ticket History ({selectedTicket.messages.length} entries)
+                      </p>
+                      <div className="mt-2 max-h-40 space-y-1.5 overflow-y-auto pr-1 text-[11px]">
+                        {selectedTicket.messages.map((m) => (
+                          <div key={m.id} className="rounded-lg bg-white p-2 ring-1 ring-slate-200/70">
+                            <p className="font-bold text-slate-800">
+                              {m.agentName || m.senderType}
+                            </p>
+                            <p className="mt-0.5 text-slate-600">{m.messageText}</p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
 
@@ -561,9 +665,12 @@ export function AdminDashboardPage() {
                         className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
                       >
                         <option value="Open">Open</option>
+                        <option value="Assigned">Assigned</option>
                         <option value="In Progress">In Progress</option>
+                        <option value="Awaiting Customer Confirmation">Awaiting Customer Confirmation</option>
                         <option value="Escalated">Escalated</option>
                         <option value="Resolved">Resolved</option>
+                        <option value="Closed">Closed</option>
                       </select>
                     </div>
                     <div>

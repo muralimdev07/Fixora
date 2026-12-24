@@ -1,12 +1,12 @@
 import { COLORS } from '@fixora/shared';
 
 export const UI = {
-  midnightBg: '#070D19',
-  midnightSurface: '#0E172A',
-  midnightBorder: 'rgba(56, 189, 248, 0.18)',
-  midnightGlow: '#22D3EE',
-  midnightBlueGlow: '#3B82F6',
-  midnightTextMuted: '#94A3B8',
+  midnightBg: '#FFF7ED',
+  midnightSurface: '#FFFFFF',
+  midnightBorder: 'rgba(234, 88, 12, 0.22)',
+  midnightGlow: '#EA580C',
+  midnightBlueGlow: '#FB923C',
+  midnightTextMuted: '#64748B',
   radius: {
     sm: 10,
     md: 14,

@@ -14,7 +14,13 @@ interface AuthContextValue {
     email: string,
     password: string,
     role?: 'customer' | 'technician' | 'admin',
-    adminInviteCode?: string
+    adminInviteCode?: string,
+    technicianDetails?: {
+      phone?: string;
+      serviceArea?: string;
+      applianceExpertise?: string[];
+      brandExpertise?: string[];
+    }
   ) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -110,7 +116,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     password: string,
     role: 'customer' | 'technician' | 'admin' = 'customer',
-    adminInviteCode?: string
+    adminInviteCode?: string,
+    technicianDetails?: {
+      phone?: string;
+      serviceArea?: string;
+      applianceExpertise?: string[];
+      brandExpertise?: string[];
+    }
   ) => {
     const res = await webApi.register({
       fullName: fullName.trim(),
@@ -118,6 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password,
       role,
       adminInviteCode,
+      ...(technicianDetails || {}),
     });
     saveStoredToken(res.token, true);
     setToken(res.token);

@@ -7,15 +7,15 @@ export function ForgotPasswordPage() {
   return (
     <AuthLayout
       title="Account password help"
-      subtitle="Password recovery instructions for ResolveAI MySQL-backed accounts."
+      subtitle="Password recovery instructions for TechCare AI MySQL-backed accounts."
     >
       <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-700">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
         <div>
           <p className="font-semibold text-slate-900">Email reset links are not enabled yet</p>
           <p className="mt-1">
-            ResolveAI uses secure MySQL + JWT authentication on this server without external SMTP
-            email delivery configured. Contact your ResolveAI administrator at{' '}
+            TechCare AI uses secure MySQL + JWT authentication on this server without external SMTP
+            email delivery configured. Contact your TechCare AI administrator at{' '}
             <span className="font-semibold">{BRAND.supportEmail}</span> to reset credentials or
             register a new account for testing.
           </p>

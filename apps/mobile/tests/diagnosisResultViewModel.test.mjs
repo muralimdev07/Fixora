@@ -338,9 +338,9 @@ test('Responsive layout & dedicated results navigation: InspectionResultsScreen 
   assert.ok(resultsSrc.includes('beforeRemove'));
   assert.ok(!/ImagePicker|Take Photo|Add Photo|Additional Photos/i.test(resultsSrc));
 
-  // Upload screen must use ResolveAI branding, View Diagnosis Report navigation, and no Gemini UI branding
-  assert.ok(uploadSrc.includes('Analyze with ResolveAI Vision'));
-  assert.ok(uploadSrc.includes('ResolveAI is analyzing your appliance...'));
+  // Upload screen must use TechCare AI branding, View Diagnosis Report navigation, and no Gemini UI branding
+  assert.ok(uploadSrc.includes('Analyze with TechCare AI Vision'));
+  assert.ok(uploadSrc.includes('TechCare AI is analyzing your appliance...'));
   assert.ok(uploadSrc.includes('View Diagnosis Report'));
   assert.ok(uploadSrc.includes("navigation.navigate('InspectionResults'"));
   assert.ok(!/Gemini/i.test(uploadSrc));
@@ -351,7 +351,9 @@ test('Responsive layout & dedicated results navigation: InspectionResultsScreen 
   assert.ok(dashboardSrc.includes('Raise a Complaint'));
   assert.ok(dashboardSrc.includes('Ask a Query'));
   assert.ok(dashboardSrc.includes('AI Image Analyzer'));
-  assert.ok(assistantSrc.includes('submitMobileComplaintApi'));
+  assert.ok(assistantSrc.includes('askMobileAssistantApi'));
+  assert.ok(!assistantSrc.includes('submitMobileComplaintApi'));
+  assert.ok(assistantSrc.includes('Raise Formal Complaint'));
 });
 
 test('Follow-up interaction helpers: 3 Q&A-only follow-up questions, photo request stripping, optional answers, and refined evidence', () => {

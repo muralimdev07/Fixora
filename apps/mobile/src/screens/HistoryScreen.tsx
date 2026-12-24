@@ -18,6 +18,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   COLORS,
   RESOLVEAI_APPLIANCES,
+  formatCustomerCategoryLabel,
   type ComplaintRecord,
   type ComplaintStatus,
 } from '@fixora/shared';
@@ -44,10 +45,20 @@ type TicketFilter = 'ALL' | 'ACTIVE' | 'ESCALATED' | 'RESOLVED';
 
 const STATUS_STYLE: Record<ComplaintStatus, { bg: string; text: string }> = {
   Open: { bg: '#DBEAFE', text: '#1D4ED8' },
+  Assigned: { bg: '#E0E7FF', text: '#4338CA' },
   'In Progress': { bg: '#CFFAFE', text: '#0E7490' },
+  'Awaiting Customer Confirmation': { bg: '#F0F9FF', text: '#0369A1' },
   Escalated: { bg: '#FEF3C7', text: '#B45309' },
   Resolved: { bg: '#D1FAE5', text: '#047857' },
+  Closed: { bg: '#F1F5F9', text: '#475569' },
 };
+
+function formatShortDate(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
 function getApplianceName(type: string): string {
   return (
@@ -101,9 +112,9 @@ export function HistoryScreen({ navigation, route }: Props) {
   );
 
   const filtered = complaints.filter((c) => {
-    if (filter === 'ACTIVE') return c.status !== 'Resolved';
+    if (filter === 'ACTIVE') return c.status !== 'Resolved' && c.status !== 'Closed';
     if (filter === 'ESCALATED') return c.status === 'Escalated';
-    if (filter === 'RESOLVED') return c.status === 'Resolved';
+    if (filter === 'RESOLVED') return c.status === 'Resolved' || c.status === 'Closed';
     return true;
   });
 
@@ -210,11 +221,38 @@ export function HistoryScreen({ navigation, route }: Props) {
                     {ticket.model ? ` (${ticket.model})` : ''}
                   </Text>
                   <Text style={styles.summaryText} numberOfLines={2}>
-                    {ticket.issueSummary}
+                    {ticket.description || ticket.issueSummary}
                   </Text>
                   <Text style={styles.metaText}>
-                    Category: {ticket.complaintCategory} • Priority: {ticket.priority}
+                    Filed: {formatShortDate(ticket.createdAt)}
+                    {ticket.resolvedAt ? ` • Resolved: ${formatShortDate(ticket.resolvedAt)}` : ''}
+                    {` • Category: ${formatCustomerCategoryLabel(ticket.complaintCategory)} • Priority: ${ticket.priority}`}
                   </Text>
+
+                  {ticket.parentTicketCode ? (
+                    <Text style={styles.parentRefText}>
+                      Linked Prior Ticket: {ticket.parentTicketCode}
+                    </Text>
+                  ) : null}
+
+                  {ticket.agent2Summary?.relationship ? (
+                    <Text style={styles.agent2Text} numberOfLines={2}>
+                      History Check: {ticket.agent2Summary.relationship.replace(/_/g, ' ')} —{' '}
+                      {ticket.agent2Summary.explanation}
+                    </Text>
+                  ) : null}
+
+                  {ticket.aiSolutionSummary ? (
+                    <Text style={styles.solutionPreviewText} numberOfLines={2}>
+                      Solution: {ticket.aiSolutionSummary.split('\n')[0]}
+                    </Text>
+                  ) : null}
+
+                  {ticket.latestBooking?.technicianNotes ? (
+                    <Text style={styles.techRemarkText} numberOfLines={2}>
+                      Technician ({ticket.latestBooking.status}): {ticket.latestBooking.technicianNotes}
+                    </Text>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -302,4 +340,8 @@ const styles = StyleSheet.create({
   applianceText: { fontSize: 14, fontWeight: '800', color: COLORS.navy },
   summaryText: { fontSize: 12.5, lineHeight: 18, color: COLORS.slate },
   metaText: { fontSize: 11, color: COLORS.muted },
+  parentRefText: { fontSize: 11, fontWeight: '700', color: '#7E22CE' },
+  agent2Text: { fontSize: 11, color: '#0369A1', lineHeight: 15 },
+  solutionPreviewText: { fontSize: 11, color: '#047857', lineHeight: 15 },
+  techRemarkText: { fontSize: 11, fontWeight: '600', color: '#0F766E', lineHeight: 15 },
 });

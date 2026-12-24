@@ -121,9 +121,22 @@ function detectCrossApplianceMismatch(
   if (canonicalId && VALID_DETECTED_APPLIANCE_IDS.has(canonicalId)) {
     if (canonicalId !== selectedId) {
       const matchedEntry = APPLIANCE_DETECT_PATTERNS.find((e) => e.id === canonicalId);
+      const rawClean = String(detectedApplianceType || '')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const rawEntry = APPLIANCE_DETECT_PATTERNS.find((e) => e.pattern.test(rawClean));
+      const rawOther = rawClean.match(OTHER_UNSUPPORTED_APPLIANCE_PATTERN);
+      const specificLabel =
+        matchedEntry?.label ||
+        rawEntry?.label ||
+        (rawOther ? rawOther[1] : null) ||
+        (rawClean && !/^(unrelated|unrelated image|uncertain|unknown|other appliance)$/i.test(rawClean)
+          ? rawClean
+          : 'different or unrelated object');
       return {
         mismatch: true,
-        detectedLabel: matchedEntry ? matchedEntry.label : 'different or unrelated object',
+        detectedLabel: specificLabel,
       };
     }
     return { mismatch: false, detectedLabel: null };
@@ -376,7 +389,7 @@ export function buildSystemPrompt(
 
   const multiImageClause =
     imageCount > 1
-      ? `${imageCount} photographs of the inspection are attached. Examine all ${imageCount} images together as complementary views (e.g., wide exterior, close-up defect, model/display label) and produce ONE combined diagnosis, clearly noting if any photo is blurry or shows a different/unrelated object.`
+      ? `${imageCount} photographs of the inspection are attached. Examine all ${imageCount} images together as complementary views (e.g., wide exterior, close-up defect, model/display label) and produce ONE combined diagnosis. If any photo is blurry/dark or if the photos show conflicting information (such as two different appliances or contradictory damage states), explicitly explain the conflict, set condition_classification = "uncertain", set verification_status = "insufficient_evidence", set confidenceLevel = "low", and ask a clarifying question.`
       : '';
 
   const refinementClause = isRefinement
@@ -401,9 +414,9 @@ export function buildSystemPrompt(
     ? `Without a photograph, set detected_appliance_id to "uncertain" unless audio is unmistakably unrelated (e.g., music or speech unrelated to an appliance, in which case set "unrelated_image").${isGeneralMode ? ' If no appliance name was provided either, ask the user for the appliance name.' : ''} Never invent visual observations when no photo was supplied.`
     : isGeneralMode
       ? `First identify what household appliance is shown in the ${imageCount > 1 ? 'photos' : 'photo'} (for example: microwave_oven, mixer_grinder, dishwasher, water_purifier, induction_stove, electric_iron, ceiling_fan, water_heater, vacuum_cleaner, or another household appliance) and set appliance_type to that specific name and detected_appliance_id to "other_appliance" (or the matching core ID if it is a washing machine, refrigerator, AC, or TV). Treat any user-provided appliance name as supporting context only—still verify the appliance from the media and never treat the name as proof of any fault. If the appliance cannot be identified reliably, set appliance_type = "uncertain", detected_appliance_id = "uncertain", condition_classification = "uncertain", verification_status = "insufficient_evidence", confidenceLevel = "low", and ask the user what appliance it is. Only use "unrelated_image" when the media clearly shows something unrelated to any household appliance.`
-      : `First verify whether the ${imageCount > 1 ? 'photos actually show' : 'photo actually shows'} a ${spec.displayName}, and set detected_appliance_id to the canonical appliance actually shown. If the image(s) clearly show an unrelated object or a different appliance altogether, set condition_classification = "unrelated_image", fault_category = "unrelated_image", verification_status = "insufficient_evidence", confidenceLevel = "low", and note the mismatch clearly.`;
+      : `First verify whether the ${imageCount > 1 ? 'photos actually show' : 'photo actually shows'} a ${spec.displayName}, and set detected_appliance_id to the canonical appliance actually shown (for example "television", "refrigerator", "washing_machine", "air_conditioner", "other_appliance", or "unrelated_image" for non-appliances such as people, animals, landscapes, vehicles, laptops, or blank walls). If the image(s) clearly show an unrelated object or a different appliance altogether, set condition_classification = "unrelated_image", fault_category = "unrelated_image", verification_status = "insufficient_evidence", confidenceLevel = "low", and note the mismatch clearly.`;
 
-  return `You are a cautious, evidence-based multimodal inspection assistant for FIXORA AI evaluating a customer-selected "${spec.displayName}".
+  return `You are a cautious, evidence-based multimodal inspection assistant for TechCare AI evaluating a customer-selected "${spec.displayName}".
 ${modalityNote}
 
 ${spec.promptGuidance}${audioRulesBlock}
@@ -417,10 +430,11 @@ Strict Evidence & Safety Rules:
 3. In supporting_evidence, separate direct visual_evidence, audio_evidence, user symptom_evidence, and assumptions_and_gaps.
 4. Never claim to confirm hidden internal component failures from external photos or audio clips alone. Frame every possible fault and potential cause strictly as an unverified possibility.
 5. Never mark verification_status as confirmed, and never use the word "confirmed" in safety_risk.summary or fault descriptions. Use "no_visible_fault_detected" when the exterior looks intact and no external defects are seen.
-6. Set condition_classification to "visible_damage", "normal_condition", "uncertain", or "unrelated_image" (use "uncertain" when no photo is attached unless the media is unrelated).
+6. Set condition_classification to "visible_damage", "normal_condition", "uncertain", or "unrelated_image". Use "uncertain" and verification_status = "insufficient_evidence" with confidenceLevel = "low" when no photo is attached, when photos are too blurry, dark, or incomplete to inspect safely, or when multiple photos conflict.
 7. In missing_information, state what visual details, error codes, brand/model specs, or operating symptoms are missing, and include concise question-and-answer follow_up_questions (answerable via text or options—do not ask the user to upload additional photos) when evidence is insufficient.
 8. Escalate electrical hazards (sparks, smoke, burning smell, arcing crackle, exposed wiring, tripped breakers), fire risks, or water near live outlets to safety_risk.level = "high" or "critical" and professional_help_required = true.
-9. Never give dangerous DIY electrical, sealed-refrigerant, or internal disassembly repair instructions.`;
+9. Never give dangerous DIY electrical, sealed-refrigerant, or internal disassembly repair instructions.
+10. Never invent, guess, or assume a brand name or model number from exterior appearance alone—only mention a brand or model if supplied by the user or clearly legible on a label/badge in the image.`;
 }
 
 export const SYSTEM_PROMPT = buildSystemPrompt('washing_machine');
@@ -747,9 +761,31 @@ export function normalizeAndGuardAnalysis(rawInput = {}, context = {}) {
     : 'unverified_visual_assessment';
 
   const isAudioOnly = !hasEffectiveImage && hasEffectiveAudio;
+  const conflictCorpus = [
+    ...visible_observations,
+    ...missingDetails,
+    ...toCleanStringArray(raw.confidence_and_limitations?.limitations ?? raw.confidenceAndLimitations?.limitations),
+    typeof (raw.confidence_and_limitations?.summary ?? raw.confidenceAndLimitations?.summary) === 'string'
+      ? (raw.confidence_and_limitations?.summary ?? raw.confidenceAndLimitations?.summary)
+      : '',
+  ].join(' | ');
+  const hasConflictingImages =
+    imageCount > 1 &&
+    /\b(?:conflict(?:ing)?|contradict(?:ory|ing)?|two different appliances|different appliances|mixed appliances|not the same (?:appliance|unit|machine)|inconsistent views)\b/i.test(
+      conflictCorpus
+    );
+  if (hasConflictingImages && condition_classification !== 'unrelated_image') {
+    condition_classification = 'uncertain';
+    if (!missingDetails.some((d) => /conflict|inconsistent|different appliance/i.test(d))) {
+      missingDetails.unshift(
+        'Uploaded photographs appear to show conflicting views or different units; please clarify which unit is experiencing the issue.'
+      );
+    }
+  }
   const isUncertainOrUnrelated =
     condition_classification === 'unrelated_image' ||
     isAudioOnly ||
+    hasConflictingImages ||
     isUnidentifiedGeneralAppliance ||
     condition_classification === 'uncertain' ||
     (raw.verification_status === 'insufficient_evidence' &&

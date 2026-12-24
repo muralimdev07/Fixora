@@ -10,22 +10,6 @@ import { UI } from '@/theme/ui';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ModeSelection'>;
 
-const CUSTOMER_FEATURES = [
-  'Submit appliance complaints',
-  'Ask the AI Assistant',
-  'Get troubleshooting solutions',
-  'Track complaint tickets',
-  'Book technicians',
-];
-
-const TECHNICIAN_FEATURES = [
-  'Register as a service technician',
-  'Manage customer service requests',
-  'Accept or reject bookings',
-  'Update repair and service progress',
-  'Manage technician profile and availability',
-];
-
 export function ModeSelectionScreen({ navigation }: Props) {
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -58,7 +42,7 @@ export function ModeSelectionScreen({ navigation }: Props) {
         <View style={[styles.modeCard, styles.customerCard]}>
           <View style={styles.modeHeader}>
             <View style={styles.customerIcon}>
-              <Ionicons name="person-outline" size={24} color={COLORS.primary} />
+              <Ionicons name="person-outline" size={26} color={COLORS.primary} />
             </View>
             <View style={styles.flex}>
               <Text style={styles.modeTitle}>Customer Mode</Text>
@@ -66,14 +50,9 @@ export function ModeSelectionScreen({ navigation }: Props) {
             </View>
           </View>
 
-          <View style={styles.bulletList}>
-            {CUSTOMER_FEATURES.map((item) => (
-              <View key={item} style={styles.bulletRow}>
-                <Ionicons name="checkmark-circle" size={16} color={COLORS.primary} />
-                <Text style={styles.bulletText}>{item}</Text>
-              </View>
-            ))}
-          </View>
+          <Text style={styles.modeBrief}>
+            AI appliance diagnosis, instant support tickets, and certified technician booking.
+          </Text>
 
           <Pressable
             onPress={() => navigation.navigate('CustomerAuth')}
@@ -88,7 +67,7 @@ export function ModeSelectionScreen({ navigation }: Props) {
         <View style={[styles.modeCard, styles.techCard]}>
           <View style={styles.modeHeader}>
             <View style={styles.techIcon}>
-              <Ionicons name="construct-outline" size={24} color="#0F766E" />
+              <Ionicons name="construct-outline" size={26} color="#0F766E" />
             </View>
             <View style={styles.flex}>
               <Text style={styles.modeTitle}>Technician Mode</Text>
@@ -98,14 +77,9 @@ export function ModeSelectionScreen({ navigation }: Props) {
             </View>
           </View>
 
-          <View style={styles.bulletList}>
-            {TECHNICIAN_FEATURES.map((item) => (
-              <View key={item} style={styles.bulletRow}>
-                <Ionicons name="checkmark-circle" size={16} color="#0F766E" />
-                <Text style={styles.bulletText}>{item}</Text>
-              </View>
-            ))}
-          </View>
+          <Text style={styles.modeBrief}>
+            Manage service requests, accept bookings, and update repair progress.
+          </Text>
 
           <Pressable
             onPress={() => navigation.navigate('TechnicianAuth')}
@@ -162,7 +136,8 @@ const styles = StyleSheet.create({
   modeCard: {
     ...UI.card,
     ...UI.shadow,
-    padding: 18,
+    padding: 20,
+    borderRadius: 20,
     gap: 14,
   },
   customerCard: {
@@ -171,28 +146,30 @@ const styles = StyleSheet.create({
   techCard: {
     borderColor: '#99F6E4',
   },
-  modeHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  modeHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   customerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   techIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     backgroundColor: '#CCFBF1',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modeTitle: { fontSize: 18, fontWeight: '800', color: COLORS.navy },
-  modeTag: { fontSize: 12, fontWeight: '700', color: COLORS.primary, marginTop: 2 },
-  bulletList: { gap: 8 },
-  bulletRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bulletText: { fontSize: 13, fontWeight: '600', color: COLORS.slate, flex: 1 },
+  modeTitle: { fontSize: 19, fontWeight: '800', color: COLORS.navy },
+  modeTag: { fontSize: 12.5, fontWeight: '700', color: COLORS.primary, marginTop: 2 },
+  modeBrief: {
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: COLORS.slate,
+  },
   customerBtn: {
     height: 48,
     borderRadius: 14,

@@ -116,7 +116,7 @@ export function RegisterScreen({ navigation }: Props) {
             </View>
             <Text style={styles.title}>Create Customer Account</Text>
             <Text style={styles.subtitle}>
-              Join ResolveAI to submit product queries, get AI guidance, and track support tickets.
+              Join TechCare AI to submit product queries, get AI guidance, and track support tickets.
             </Text>
           </View>
 

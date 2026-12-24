@@ -14,7 +14,14 @@ CREATE TABLE IF NOT EXISTS complaints (
   description TEXT NOT NULL,
   priority ENUM('low', 'medium', 'high', 'critical') NOT NULL DEFAULT 'medium',
   safety_risk ENUM('low', 'moderate', 'high', 'critical') NOT NULL DEFAULT 'low',
-  status ENUM('Open', 'In Progress', 'Escalated', 'Resolved') NOT NULL DEFAULT 'Open',
+  status ENUM('Open', 'Assigned', 'In Progress', 'Awaiting Customer Confirmation', 'Escalated', 'Resolved', 'Closed') NOT NULL DEFAULT 'Open',
+  escalation_status ENUM('none', 'escalated') NOT NULL DEFAULT 'none',
+  customer_confirmation_status ENUM('not_requested', 'pending', 'confirmed', 'rejected') NOT NULL DEFAULT 'not_requested',
+  assigned_queue VARCHAR(64) NULL,
+  technician_assignment_status VARCHAR(64) NOT NULL DEFAULT 'unassigned',
+  customer_notification_status VARCHAR(64) NOT NULL DEFAULT 'pending',
+  diagnosis_confidence VARCHAR(24) NULL,
+  idempotency_key VARCHAR(128) NULL,
   repeat_count INT UNSIGNED NOT NULL DEFAULT 1,
   parent_ticket_id BIGINT UNSIGNED NULL,
   ai_solution_summary TEXT NULL,
@@ -97,4 +104,27 @@ CREATE TABLE IF NOT EXISTS technician_bookings (
   KEY idx_booking_complaint (complaint_id),
   KEY idx_booking_technician (technician_user_id, status),
   KEY idx_booking_customer (customer_user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS assistant_interactions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  appliance_type VARCHAR(64) NOT NULL DEFAULT 'other_appliance',
+  brand VARCHAR(80) NOT NULL DEFAULT '',
+  question_text TEXT NOT NULL,
+  question_signature VARCHAR(191) NOT NULL,
+  answer_text TEXT NOT NULL,
+  intent VARCHAR(48) NOT NULL DEFAULT 'troubleshooting',
+  detected_appliance VARCHAR(64) NOT NULL DEFAULT 'other_appliance',
+  detected_brand VARCHAR(80) NULL,
+  error_codes_json JSON NULL,
+  safety_warning TEXT NULL,
+  follow_up_questions_json JSON NULL,
+  rag_sources_json JSON NULL,
+  grounded_by VARCHAR(64) NOT NULL DEFAULT 'gemini_general_guidance',
+  recommend_formal_complaint TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_assistant_user_created (user_id, created_at),
+  KEY idx_assistant_user_sig (user_id, question_signature)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -128,7 +128,7 @@ export function TechnicianDashboardScreen() {
         <View style={styles.heroCard}>
           <View style={styles.heroBadge}>
             <Ionicons name="construct-outline" size={13} color="#5EEAD4" />
-            <Text style={styles.heroBadgeText}>RESOLVEAI TECHNICIAN PORTAL</Text>
+            <Text style={styles.heroBadgeText}>TECHCARE AI TECHNICIAN PORTAL</Text>
           </View>
           <Text style={styles.welcomeTitle}>
             Hello, {user?.displayName || 'Technician'}

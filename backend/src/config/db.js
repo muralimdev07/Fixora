@@ -91,6 +91,64 @@ export async function initDatabase() {
       await connection.query(statement);
     }
 
+    const [complaintCols] = await connection.query('SHOW COLUMNS FROM complaints');
+    const complaintColNames = complaintCols.map((col) => String(col.Field).toLowerCase());
+    const statusCol = complaintCols.find((col) => String(col.Field).toLowerCase() === 'status');
+    if (
+      statusCol &&
+      typeof statusCol.Type === 'string' &&
+      !statusCol.Type.includes("'Awaiting Customer Confirmation'")
+    ) {
+      await connection.query(
+        "ALTER TABLE complaints MODIFY COLUMN status ENUM('Open', 'Assigned', 'In Progress', 'Awaiting Customer Confirmation', 'Escalated', 'Resolved', 'Closed') NOT NULL DEFAULT 'Open'"
+      );
+      console.log('[DB] Extended "complaints.status" enum with full ticket lifecycle.');
+    }
+
+    const additiveComplaintColumns = [
+      {
+        name: 'escalation_status',
+        sql: "ALTER TABLE complaints ADD COLUMN escalation_status ENUM('none', 'escalated') NOT NULL DEFAULT 'none' AFTER status",
+        backfill: "UPDATE complaints SET escalation_status = 'escalated' WHERE status = 'Escalated'",
+      },
+      {
+        name: 'customer_confirmation_status',
+        sql: "ALTER TABLE complaints ADD COLUMN customer_confirmation_status ENUM('not_requested', 'pending', 'confirmed', 'rejected') NOT NULL DEFAULT 'not_requested' AFTER escalation_status",
+        backfill:
+          "UPDATE complaints SET customer_confirmation_status = CASE WHEN customer_confirmed_resolved = 1 THEN 'confirmed' WHEN needs_customer_confirmation = 1 THEN 'pending' ELSE 'not_requested' END",
+      },
+      {
+        name: 'assigned_queue',
+        sql: 'ALTER TABLE complaints ADD COLUMN assigned_queue VARCHAR(64) NULL AFTER customer_confirmation_status',
+      },
+      {
+        name: 'technician_assignment_status',
+        sql: "ALTER TABLE complaints ADD COLUMN technician_assignment_status VARCHAR(64) NOT NULL DEFAULT 'unassigned' AFTER assigned_queue",
+      },
+      {
+        name: 'customer_notification_status',
+        sql: "ALTER TABLE complaints ADD COLUMN customer_notification_status VARCHAR(64) NOT NULL DEFAULT 'pending' AFTER technician_assignment_status",
+      },
+      {
+        name: 'diagnosis_confidence',
+        sql: 'ALTER TABLE complaints ADD COLUMN diagnosis_confidence VARCHAR(24) NULL AFTER customer_notification_status',
+      },
+      {
+        name: 'idempotency_key',
+        sql: 'ALTER TABLE complaints ADD COLUMN idempotency_key VARCHAR(128) NULL AFTER diagnosis_confidence',
+      },
+    ];
+
+    for (const colDef of additiveComplaintColumns) {
+      if (!complaintColNames.includes(colDef.name)) {
+        await connection.query(colDef.sql);
+        if (colDef.backfill) {
+          await connection.query(colDef.backfill);
+        }
+        console.log(`[DB] Added "${colDef.name}" column to "complaints" table.`);
+      }
+    }
+
     console.log('[DB] "users" columns:', columnNames.join(', '));
   } finally {
     connection.release();

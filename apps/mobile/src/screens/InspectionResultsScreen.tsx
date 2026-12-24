@@ -127,7 +127,7 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
     if (submittingFollowUp) {
       Alert.alert(
         'Re-analysis in Progress',
-        'ResolveAI is updating your diagnosis. Please wait a moment before leaving.'
+        'TechCare AI is updating your diagnosis. Please wait a moment before leaving.'
       );
       return;
     }
@@ -153,7 +153,7 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
       e.preventDefault();
       Alert.alert(
         'Re-analysis in Progress',
-        'ResolveAI is updating your diagnosis. Please wait until submission finishes so your answers are not lost.'
+        'TechCare AI is updating your diagnosis. Please wait until submission finishes so your answers are not lost.'
       );
     });
 
@@ -161,7 +161,7 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
       if (submittingFollowUp) {
         Alert.alert(
           'Re-analysis in Progress',
-          'ResolveAI is updating your diagnosis. Please wait until submission finishes.'
+          'TechCare AI is updating your diagnosis. Please wait until submission finishes.'
         );
         return true;
       }
@@ -188,7 +188,7 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
           </Pressable>
           <View style={styles.headerTextWrap}>
             <Text style={styles.headerTitle}>Diagnosis Report</Text>
-            <Text style={styles.headerSub}>ResolveAI Secondary Vision Assessment</Text>
+            <Text style={styles.headerSub}>TechCare AI Secondary Vision Assessment</Text>
           </View>
         </View>
         <View style={styles.emptyReportContainer}>
@@ -340,6 +340,28 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
 
   const toneStyle = getToneColors(resultVm.overallStatus.tone);
 
+  const openRaiseComplaintFromAnalysis = () => {
+    navigation.navigate('RaiseComplaint', {
+      initialApplianceType: session.selectedAppliance,
+      initialBrand: session.brand.trim() || undefined,
+      initialModel: session.model.trim() || undefined,
+      initialDescription: [
+        resultVm.visualObservations[0],
+        ...session.symptoms,
+        session.otherProblem.trim(),
+      ]
+        .filter(Boolean)
+        .join('. '),
+      initialImage: session.uploadedPhotos[0]
+        ? {
+            id: `photo-${session.sessionId}-0`,
+            uri: session.uploadedPhotos[0].uri,
+            name: session.uploadedPhotos[0].name,
+          }
+        : undefined,
+    });
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
@@ -349,7 +371,7 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
             if (submittingFollowUp) {
               Alert.alert(
                 'Re-analysis in Progress',
-                'ResolveAI is updating your diagnosis. Please wait until submission finishes.'
+                'TechCare AI is updating your diagnosis. Please wait until submission finishes.'
               );
               return;
             }
@@ -365,7 +387,7 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
             Diagnosis Report
           </Text>
           <Text style={styles.headerSub} numberOfLines={1}>
-            {resultVm.detectedApplianceName} • ResolveAI Image Analyzer
+            {resultVm.detectedApplianceName} • TechCare AI Image Analyzer
           </Text>
         </View>
       </View>
@@ -438,6 +460,22 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
                   {resultVm.overallStatus.summary}
                 </Text>
               </View>
+
+              {!resultVm.isUnrelated ? (
+                <Pressable
+                  onPress={openRaiseComplaintFromAnalysis}
+                  disabled={submittingFollowUp}
+                  style={({ pressed }) => [
+                    styles.analyzeBtn,
+                    { marginTop: 4 },
+                    submittingFollowUp && styles.disabledBtn,
+                    pressed && { opacity: 0.9 },
+                  ]}
+                >
+                  <Ionicons name="ticket-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.primaryBtnText}>Send to 5 AI Agents &amp; Raise Ticket</Text>
+                </Pressable>
+              ) : null}
             </View>
 
             {session.followUpStatusMessage?.tone === 'success' ? (
@@ -866,7 +904,7 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
                   )}
                   <Text style={styles.primaryBtnText}>
                     {submittingFollowUp
-                      ? 'ResolveAI is updating diagnosis...'
+                      ? 'TechCare AI is updating diagnosis...'
                       : 'Submit Answers & Re-analyze'}
                   </Text>
                 </Pressable>
@@ -951,7 +989,22 @@ export function InspectionResultsScreen({ navigation, route }: Props) {
               </View>
             ) : null}
 
-            {/* 8. Back to Dashboard CTA */}
+            {/* 8. Raise Ticket + Back to Dashboard CTA */}
+            {!resultVm.isUnrelated ? (
+              <Pressable
+                onPress={openRaiseComplaintFromAnalysis}
+                disabled={submittingFollowUp}
+                style={({ pressed }) => [
+                  styles.analyzeBtn,
+                  submittingFollowUp && styles.disabledBtn,
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <Ionicons name="ticket-outline" size={18} color="#FFFFFF" />
+                <Text style={styles.primaryBtnText}>Raise Complaint Ticket from Analysis</Text>
+              </Pressable>
+            ) : null}
+
             <Pressable
               onPress={navigateToDashboard}
               disabled={submittingFollowUp}

@@ -24,15 +24,15 @@ import {
   COLORS,
   INITIAL_ASSISTANT_MESSAGE,
   RESOLVEAI_APPLIANCES,
-  RESOLVEAI_BRANDS,
   type ChatAttachment,
   type ChatMessage,
 } from '@fixora/shared';
+import { FixoraBotMascot } from '@/components/FixoraBotMascot';
 import type { ApplianceId } from '@/config/appliances';
 import { useAuth } from '@/context/AuthContext';
 import {
-  sendMobileComplaintFollowupApi,
-  submitMobileComplaintApi,
+  askMobileAssistantApi,
+  type AskAssistantRagSource,
 } from '@/lib/api';
 import type {
   CustomerRootStackParamList,
@@ -51,10 +51,15 @@ type Props = {
 };
 
 interface SupportThreadMessage extends ChatMessage {
-  complaintId?: number;
-  ticketCode?: string;
-  ragCount?: number;
-  escalated?: boolean;
+  intent?: string;
+  detectedAppliance?: string;
+  detectedBrand?: string | null;
+  safetyWarning?: string;
+  followUpQuestions?: string[];
+  ragSources?: AskAssistantRagSource[];
+  groundedBy?: string;
+  recommendFormalComplaint?: boolean;
+  userQueryText?: string;
 }
 
 function formatNow(): string {
@@ -86,10 +91,8 @@ function toVisionApplianceId(type: string): ApplianceId {
 
 export function AssistantScreen({ navigation, route }: Props) {
   const { token } = useAuth();
-  const [selectedAppliance, setSelectedAppliance] = useState<string>('washing_machine');
-  const [selectedBrand, setSelectedBrand] = useState<string>('Samsung');
-  const [activeComplaintId, setActiveComplaintId] = useState<number | null>(null);
-  const [activeTicketCode, setActiveTicketCode] = useState<string | null>(null);
+  const [selectedAppliance, setSelectedAppliance] = useState<string>('other_appliance');
+  const [selectedBrand, setSelectedBrand] = useState<string>('');
   const [messages, setMessages] = useState<SupportThreadMessage[]>(createInitialMessages);
   const [inputText, setInputText] = useState('');
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
@@ -98,8 +101,7 @@ export function AssistantScreen({ navigation, route }: Props) {
   const listRef = useRef<FlatList<SupportThreadMessage> | null>(null);
 
   const selectedSpec =
-    RESOLVEAI_APPLIANCES.find((a) => a.id === selectedAppliance) ||
-    RESOLVEAI_APPLIANCES[0];
+    RESOLVEAI_APPLIANCES.find((a) => a.id === selectedAppliance) || null;
 
   useEffect(() => {
     if (route.params?.stagedAttachment) {
@@ -126,8 +128,6 @@ export function AssistantScreen({ navigation, route }: Props) {
       setMessages(createInitialMessages());
       setInputText('');
       setAttachment(null);
-      setActiveComplaintId(null);
-      setActiveTicketCode(null);
     }
   }, [route.params?.startFresh]);
 
@@ -177,26 +177,37 @@ export function AssistantScreen({ navigation, route }: Props) {
     }
   };
 
-  const sendMessage = async () => {
+  const submitQuestion = async (rawQuestion: string) => {
     if (sending) return;
-    const trimmed = inputText.trim();
-    if (trimmed.length < 3) {
-      Alert.alert('Describe Query', 'Please type at least a brief question or issue.');
+    const trimmed = rawQuestion.trim();
+    if (trimmed.length < 2) {
+      Alert.alert('Describe Query', 'Please type a question or appliance issue.');
       return;
     }
     if (!token) {
-      Alert.alert('Authentication Required', 'Please sign in again to reach ResolveAI.');
+      Alert.alert('Authentication Required', 'Please sign in again to reach TechCare AI.');
       return;
     }
 
     const pendingImg = attachment;
+    const contextPrefix = [selectedBrand.trim(), selectedSpec?.label].filter(Boolean).join(' ');
     const userMsg: SupportThreadMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
-      text: `[${selectedBrand} ${selectedSpec.label}] ${trimmed}`,
+      text: contextPrefix && selectedAppliance !== 'other_appliance'
+        ? `[${contextPrefix}] ${trimmed}`
+        : trimmed,
       timestamp: formatNow(),
       attachment: pendingImg || undefined,
     };
+
+    const sessionHistory = messages
+      .filter((m) => m.id !== 'welcome-resolveai')
+      .slice(-8)
+      .map((m) => ({
+        role: (m.sender === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant',
+        content: m.text,
+      }));
 
     setMessages((prev) => [...prev, userMsg]);
     setInputText('');
@@ -208,40 +219,28 @@ export function AssistantScreen({ navigation, route }: Props) {
         ? { uri: pendingImg.uri, name: pendingImg.name, mimeType: 'image/jpeg' }
         : null;
 
-      const res = activeComplaintId
-        ? await sendMobileComplaintFollowupApi(token, activeComplaintId, trimmed, imgPayload)
-        : await submitMobileComplaintApi(token, {
-            applianceType: selectedAppliance,
-            brand: selectedBrand,
-            description: trimmed,
-            image: imgPayload,
-          });
-
-      setActiveComplaintId(res.ticket.id);
-      setActiveTicketCode(res.ticket.ticketCode);
-
-      const stepsText =
-        res.aiSummary.troubleshootingSteps.length > 0
-          ? `\n\nRecommended Steps:\n${res.aiSummary.troubleshootingSteps
-              .map((s, idx) => `${idx + 1}. ${s}`)
-              .join('\n')}`
-          : '';
-
-      const escalationNote = res.aiSummary.escalated
-        ? `\n\nEscalation Notice: ${
-            res.aiSummary.escalationReason || 'Flagged for Support Operations review.'
-          }`
-        : '';
+      const res = await askMobileAssistantApi(token, {
+        question: trimmed,
+        conversationHistory: sessionHistory,
+        applianceType: selectedAppliance !== 'other_appliance' ? selectedAppliance : '',
+        brand: selectedBrand,
+        image: imgPayload,
+      });
 
       const botMsg: SupportThreadMessage = {
         id: `assistant-${Date.now() + 1}`,
         sender: 'assistant',
-        text: `${res.aiSummary.solutionText}${stepsText}${escalationNote}`,
+        text: res.answer,
         timestamp: formatNow(),
-        complaintId: res.ticket.id,
-        ticketCode: res.ticket.ticketCode,
-        ragCount: res.aiSummary.ragSources?.length || 0,
-        escalated: res.aiSummary.escalated,
+        intent: res.intent,
+        detectedAppliance: res.detectedAppliance,
+        detectedBrand: res.detectedBrand,
+        safetyWarning: res.safetyWarning,
+        followUpQuestions: res.followUpQuestions || [],
+        ragSources: res.ragSources || [],
+        groundedBy: res.groundedBy,
+        recommendFormalComplaint: Boolean(res.recommendFormalComplaint),
+        userQueryText: trimmed,
       };
       setMessages((prev) => [...prev, botMsg]);
     } catch (err) {
@@ -250,7 +249,7 @@ export function AssistantScreen({ navigation, route }: Props) {
         sender: 'assistant',
         text:
           err instanceof Error
-            ? `Unable to reach ResolveAI support engine: ${err.message}`
+            ? `Unable to reach TechCare AI assistant: ${err.message}`
             : 'Unable to process your query right now.',
         timestamp: formatNow(),
       };
@@ -261,20 +260,20 @@ export function AssistantScreen({ navigation, route }: Props) {
     }
   };
 
+  const sendMessage = () => submitQuestion(inputText);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar style="dark" />
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <View style={styles.sparkleBox}>
-            <Ionicons name="sparkles" size={16} color={UI.midnightGlow} />
-          </View>
-          <View>
-            <Text style={styles.headerTitle}>ResolveAI Support Assistant</Text>
-            <Text style={styles.headerSub}>
-              {activeTicketCode
-                ? `Active Ticket: ${activeTicketCode}`
-                : 'LangGraph + Manual RAG • Query & Escalation'}
+          <FixoraBotMascot size="xs" showOrbits={false} mood="focused" />
+          <View style={styles.headerTextCol}>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              TechCare AI Assistant
+            </Text>
+            <Text style={styles.headerSub} numberOfLines={1}>
+              Conversational Appliance &amp; Safety Help
             </Text>
           </View>
         </View>
@@ -282,61 +281,17 @@ export function AssistantScreen({ navigation, route }: Props) {
           onPress={() => {
             setMessages(createInitialMessages());
             setAttachment(null);
-            setActiveComplaintId(null);
-            setActiveTicketCode(null);
+            setSelectedAppliance('other_appliance');
+            setSelectedBrand('');
           }}
-          style={styles.resetPill}
+          style={({ pressed }) => [styles.resetPill, pressed && { opacity: 0.85 }]}
         >
+          <Ionicons name="add-circle-outline" size={14} color={COLORS.primary} />
           <Text style={styles.resetPillText}>New Query</Text>
         </Pressable>
       </View>
 
-      {/* Appliance Selector */}
-      <View style={styles.applianceBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.applianceChips}
-        >
-          {RESOLVEAI_APPLIANCES.map((item) => {
-            const active = selectedAppliance === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => setSelectedAppliance(item.id)}
-                style={[styles.chip, active && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.brandChips}
-        >
-          {RESOLVEAI_BRANDS.map((b) => {
-            const active = selectedBrand === b;
-            return (
-              <Pressable
-                key={b}
-                onPress={() => setSelectedBrand(b)}
-                style={[styles.brandPill, active && styles.brandPillActive]}
-              >
-                <Text style={[styles.brandText, active && styles.brandTextActive]}>
-                  {b}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Secondary Quick Links: Raise Formal Complaint or Secondary Image Analyzer */}
+      {/* Quick Links: Formal Complaint Form or AI Image Analyzer */}
       <View style={styles.bannerWrap}>
         <Pressable
           onPress={() =>
@@ -362,9 +317,9 @@ export function AssistantScreen({ navigation, route }: Props) {
           }
           style={styles.quickActionPill}
         >
-          <Ionicons name="camera-outline" size={15} color={COLORS.slate} />
-          <Text style={[styles.quickActionText, { color: COLORS.slate }]}>
-            Image Analyzer (Secondary)
+          <Ionicons name="camera-outline" size={15} color="#EA580C" />
+          <Text style={[styles.quickActionText, { color: '#EA580C' }]}>
+            AI Image Analyzer
           </Text>
         </Pressable>
       </View>
@@ -385,15 +340,11 @@ export function AssistantScreen({ navigation, route }: Props) {
             return (
               <View style={[styles.msgRow, isUser ? styles.msgRowUser : styles.msgRowBot]}>
                 <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleBot]}>
-                  {item.ticketCode ? (
+                  {item.ragSources && item.ragSources.length > 0 ? (
                     <View style={styles.ticketMetaRow}>
-                      <Text style={styles.ticketMetaCode}>{item.ticketCode}</Text>
-                      {typeof item.ragCount === 'number' && item.ragCount > 0 ? (
-                        <Text style={styles.ragBadge}>{item.ragCount} Manual Source(s)</Text>
-                      ) : null}
-                      {item.escalated ? (
-                        <Text style={styles.escBadge}>Escalated</Text>
-                      ) : null}
+                      <Text style={styles.ragBadge}>
+                        {item.ragSources.length} Guide Reference(s)
+                      </Text>
                     </View>
                   ) : null}
 
@@ -407,22 +358,45 @@ export function AssistantScreen({ navigation, route }: Props) {
                     </View>
                   ) : null}
 
+                  {item.safetyWarning ? (
+                    <View style={styles.safetyCallout}>
+                      <Ionicons name="warning" size={14} color="#B91C1C" />
+                      <Text style={styles.safetyCalloutText}>{item.safetyWarning}</Text>
+                    </View>
+                  ) : null}
+
                   <Text style={[styles.msgText, isUser && styles.msgTextUser]}>
                     {item.text}
                   </Text>
 
-                  {item.complaintId ? (
+                  {item.followUpQuestions && item.followUpQuestions.length > 0 ? (
+                    <View style={styles.followUpWrap}>
+                      {item.followUpQuestions.map((fq, fIdx) => (
+                        <Pressable
+                          key={`fq-${fIdx}`}
+                          onPress={() => submitQuestion(fq)}
+                          style={styles.followUpChip}
+                        >
+                          <Text style={styles.followUpChipText}>{fq}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+
+                  {!isUser && item.recommendFormalComplaint ? (
                     <Pressable
                       onPress={() =>
-                        navigation.navigate('ComplaintDetail', {
-                          complaintId: item.complaintId!,
+                        navigation.navigate('RaiseComplaint', {
+                          initialApplianceType: item.detectedAppliance || selectedAppliance,
+                          initialBrand: item.detectedBrand || selectedBrand || undefined,
+                          initialDescription: item.userQueryText || inputText || undefined,
                         })
                       }
                       style={styles.flowBtn}
                     >
                       <Ionicons name="ticket-outline" size={15} color={COLORS.primary} />
                       <Text style={styles.flowBtnText}>
-                        Open Ticket &amp; Confirm / Escalate
+                        Raise Formal Complaint &amp; Book Technician
                       </Text>
                     </Pressable>
                   ) : null}
@@ -440,7 +414,7 @@ export function AssistantScreen({ navigation, route }: Props) {
           <View style={styles.sendingBar}>
             <ActivityIndicator size="small" color={COLORS.primary} />
             <Text style={styles.sendingText}>
-              ResolveAI 5-agent workflow is searching manuals &amp; checking ticket history...
+              TechCare AI Assistant is thinking...
             </Text>
           </View>
         ) : null}
@@ -471,7 +445,11 @@ export function AssistantScreen({ navigation, route }: Props) {
             value={inputText}
             onChangeText={setInputText}
             editable={!sending}
-            placeholder={`Ask about ${selectedBrand} ${selectedSpec.label.toLowerCase()}...`}
+            placeholder={
+              selectedBrand || (selectedSpec && selectedAppliance !== 'other_appliance')
+                ? `Ask about ${[selectedBrand, selectedSpec?.label.toLowerCase()].filter(Boolean).join(' ')}...`
+                : 'Describe your appliance issue (e.g. LG fridge not cooling)...'
+            }
             placeholderTextColor="#94A3B8"
             multiline
             style={styles.composerInput}
@@ -499,13 +477,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+  headerTextCol: { flex: 1, minWidth: 0 },
   sparkleBox: {
     width: 34,
     height: 34,
@@ -517,43 +497,18 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 15.5, fontWeight: '800', color: COLORS.navy },
   headerSub: { fontSize: 11, color: COLORS.muted, marginTop: 1 },
   resetPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+    backgroundColor: '#FFF7ED',
   },
   resetPillText: { fontSize: 11.5, fontWeight: '800', color: COLORS.primary },
-  applianceBar: {
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    paddingVertical: 8,
-    gap: 6,
-  },
-  applianceChips: { paddingHorizontal: 14, gap: 7 },
-  chip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: COLORS.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  chipText: { fontSize: 12, fontWeight: '700', color: COLORS.slate },
-  chipTextActive: { color: '#FFFFFF' },
-  brandChips: { paddingHorizontal: 14, gap: 6 },
-  brandPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  brandPillActive: { backgroundColor: COLORS.primaryLight, borderColor: COLORS.primary },
-  brandText: { fontSize: 11, fontWeight: '600', color: COLORS.muted },
-  brandTextActive: { color: COLORS.primary, fontWeight: '800' },
   bannerWrap: {
     flexDirection: 'row',
     gap: 8,
@@ -611,6 +566,33 @@ const styles = StyleSheet.create({
   msgImage: { width: 180, height: 120 },
   msgText: { fontSize: 13.5, lineHeight: 19, color: COLORS.navy },
   msgTextUser: { color: '#FFFFFF' },
+  safetyCallout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    padding: 8,
+    borderRadius: 9,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  safetyCalloutText: {
+    flex: 1,
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontWeight: '700',
+    color: '#991B1B',
+  },
+  followUpWrap: { gap: 6, marginTop: 4 },
+  followUpChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#FFFDFB',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+  },
+  followUpChipText: { fontSize: 12, fontWeight: '600', color: '#9A3412' },
   flowBtn: {
     marginTop: 4,
     flexDirection: 'row',

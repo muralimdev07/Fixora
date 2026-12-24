@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import { pool } from './config/db.js';
 import adminRoutes from './routes/adminRoutes.js';
+import assistantRoutes from './routes/assistantRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import complaintRoutes from './routes/complaintRoutes.js';
 import diagnosisRoutes from './routes/diagnosisRoutes.js';
@@ -45,6 +46,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/assistant', assistantRoutes);
 app.use('/api/diagnosis', diagnosisRoutes);
 app.use('/api/complaints', complaintRoutes);
 app.use('/api/admin', adminRoutes);

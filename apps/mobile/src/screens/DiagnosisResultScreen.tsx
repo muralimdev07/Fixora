@@ -103,22 +103,6 @@ export function DiagnosisResultScreen({ navigation, route }: Props) {
             ))}
           </View>
         </View>
-
-        {/* CTA to Nearby Shops */}
-        <Pressable
-          onPress={() =>
-            navigation.navigate('CustomerTabs', {
-              screen: 'Shops',
-            } as never)
-          }
-          style={({ pressed }) => [
-            styles.primaryBtn,
-            pressed && { backgroundColor: COLORS.primaryHover },
-          ]}
-        >
-          <Ionicons name="location-outline" size={18} color="#FFFFFF" />
-          <Text style={styles.primaryBtnText}>Find Nearby Repair Shops</Text>
-        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -221,15 +205,4 @@ const styles = StyleSheet.create({
   },
   stepNumText: { fontSize: 12, fontWeight: '800', color: COLORS.primary },
   stepText: { flex: 1, fontSize: 13, lineHeight: 19, color: COLORS.slate },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.primary,
-    borderRadius: 14,
-    paddingVertical: 15,
-    marginTop: 4,
-  },
-  primaryBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
 });

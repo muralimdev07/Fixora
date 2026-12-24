@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, cast
 
 import chromadb
 from google import genai
@@ -129,8 +129,10 @@ class KnowledgeBaseRAG:
                 contents="washing machine drain filter check",
                 config=genai_types.EmbedContentConfig(output_dimensionality=EMBEDDING_DIM),
             )
-            if res and res.embeddings and len(res.embeddings[0].values) == EMBEDDING_DIM:
-                return "gemini"
+            if res and res.embeddings:
+                first_vals = res.embeddings[0].values
+                if first_vals is not None and len(first_vals) == EMBEDDING_DIM:
+                    return "gemini"
         except Exception:
             pass
         return "local_hashed"
@@ -146,7 +148,9 @@ class KnowledgeBaseRAG:
                     config=genai_types.EmbedContentConfig(output_dimensionality=EMBEDDING_DIM),
                 )
                 if res and res.embeddings and len(res.embeddings) == len(texts):
-                    return [list(item.values) for item in res.embeddings]
+                    vectors = [list(item.values) for item in res.embeddings if item.values is not None]
+                    if len(vectors) == len(texts):
+                        return vectors
             except Exception:
                 # If a live request fails temporarily, preserve vector-space continuity if needed
                 # only as last resort; otherwise surface cleanly.
@@ -169,7 +173,7 @@ class KnowledgeBaseRAG:
             model = str(doc.get("model") or "").strip()
             category = str(doc.get("category") or "troubleshooting").strip().lower()
             source_attribution = str(
-                doc.get("source_attribution") or "ResolveAI Authorized Knowledge Base"
+                doc.get("source_attribution") or "TechCare AI Authorized Knowledge Base"
             ).strip()
 
             chunks = chunk_text(content)
@@ -190,6 +194,7 @@ class KnowledgeBaseRAG:
                     "brand": brand,
                     "brand_lower": brand.lower(),
                     "model": model,
+                    "model_lower": model.lower(),
                     "category": category,
                     "source_attribution": source_attribution,
                     "chunk_index": idx,
@@ -199,9 +204,9 @@ class KnowledgeBaseRAG:
 
             self.collection.upsert(
                 ids=ids,
-                embeddings=embeddings,
+                embeddings=cast(Any, embeddings),
                 documents=chunks,
-                metadatas=metadatas,
+                metadatas=cast(Any, metadatas),
             )
 
             if self.sync_mysql:
@@ -221,16 +226,23 @@ class KnowledgeBaseRAG:
         }
 
     def ensure_seeded(self) -> dict[str, Any]:
+        json_path = self.knowledge_dir / "documents.json"
+        hash_file = self.chroma_dir / f".kb_seed_hash_{self.embedding_mode}"
+        current_hash = ""
+        if json_path.exists():
+            current_hash = hashlib.sha256(json_path.read_bytes()).hexdigest()
+
         if self.collection.count() > 0:
-            return {
-                "documents_ingested": 0,
-                "chunks_indexed": self.collection.count(),
-                "embedding_mode": self.embedding_mode,
-                "already_seeded": True,
-            }
+            saved_hash = hash_file.read_text(encoding="utf-8").strip() if hash_file.exists() else ""
+            if not current_hash or saved_hash == current_hash:
+                return {
+                    "documents_ingested": 0,
+                    "chunks_indexed": self.collection.count(),
+                    "embedding_mode": self.embedding_mode,
+                    "already_seeded": True,
+                }
 
         docs: list[dict[str, Any]] = []
-        json_path = self.knowledge_dir / "documents.json"
         if json_path.exists():
             raw = json.loads(json_path.read_text(encoding="utf-8"))
             if isinstance(raw, list):
@@ -249,7 +261,7 @@ class KnowledgeBaseRAG:
                             "appliance_type": "other_appliance",
                             "brand": "Generic",
                             "category": "manual",
-                            "source_attribution": f"ResolveAI Document ({path.name})",
+                            "source_attribution": f"TechCare AI Document ({path.name})",
                             "content": path.read_text(encoding="utf-8", errors="ignore"),
                         }
                     )
@@ -263,18 +275,25 @@ class KnowledgeBaseRAG:
                                 "appliance_type": "other_appliance",
                                 "brand": "Generic",
                                 "category": "manual",
-                                "source_attribution": f"ResolveAI PDF Manual ({path.name})",
+                                "source_attribution": f"TechCare AI PDF Manual ({path.name})",
                                 "content": pdf_text,
                             }
                         )
 
-        return self.ingest_documents(docs)
+        summary = self.ingest_documents(docs)
+        if current_hash:
+            try:
+                hash_file.write_text(current_hash, encoding="utf-8")
+            except Exception:
+                pass
+        return summary
 
     def retrieve(
         self,
         query: str,
         appliance_type: str = "",
         brand: str = "",
+        model: str = "",
         top_k: int = 4,
     ) -> list[dict[str, Any]]:
         if self.collection.count() == 0:
@@ -288,6 +307,27 @@ class KnowledgeBaseRAG:
 
         normalized_appliance = (appliance_type or "").strip().lower()
         normalized_brand = (brand or "").strip().lower()
+        normalized_model = (model or "").strip().lower()
+        model_tokens = [tok for tok in re.findall(r"[a-z0-9]{2,}", normalized_model)]
+
+        if (
+            normalized_appliance
+            and normalized_brand
+            and normalized_brand not in {"other", "generic", "unknown"}
+            and normalized_model
+        ):
+            candidate_sets.append(
+                (
+                    {
+                        "$and": [
+                            {"appliance_type": normalized_appliance},
+                            {"brand_lower": normalized_brand},
+                            {"model_lower": normalized_model},
+                        ]
+                    },
+                    top_k,
+                )
+            )
 
         if normalized_appliance and normalized_brand and normalized_brand not in {"other", "generic", "unknown"}:
             candidate_sets.append(
@@ -304,9 +344,9 @@ class KnowledgeBaseRAG:
 
         if normalized_appliance and normalized_appliance != "other_appliance":
             candidate_sets.append(({"appliance_type": normalized_appliance}, top_k))
-
-        # Always also check safety/warranty policy or general fallback
-        candidate_sets.append((None, top_k + 2))
+        else:
+            # Only search across general/untyped collections when appliance is unspecified/other
+            candidate_sets.append((None, top_k + 2))
 
         seen_ids: set[str] = set()
         results: list[dict[str, Any]] = []
@@ -345,36 +385,121 @@ class KnowledgeBaseRAG:
                     if query_tokens
                     else 0.0
                 )
-                brand_bonus = (
-                    0.15
-                    if normalized_brand and meta.get("brand_lower") == normalized_brand
-                    else 0.0
+                doc_brand_raw = str(meta.get("brand") or "Generic").strip()
+                doc_brands = {
+                    part.strip().lower()
+                    for part in re.split(r"\s*[/,&]\s*", doc_brand_raw)
+                    if part.strip()
+                }
+                doc_model_raw = str(meta.get("model") or "").strip()
+                doc_model_lower = str(meta.get("model_lower") or doc_model_raw).lower()
+                doc_title = str(meta.get("title") or "").strip()
+                doc_category = str(meta.get("category") or "troubleshooting").strip().lower()
+                doc_appliance = str(meta.get("appliance_type") or "other_appliance").strip().lower()
+
+                # Never leak documents belonging to a different appliance (e.g. washer guide for an AC)
+                if (
+                    normalized_appliance
+                    and normalized_appliance != "other_appliance"
+                    and doc_appliance != normalized_appliance
+                ):
+                    continue
+
+                brand_unspecified = not normalized_brand or normalized_brand in {
+                    "other",
+                    "generic",
+                    "unspecified",
+                    "unknown",
+                }
+                doc_is_generic = not doc_brands or doc_brands <= {"generic", "universal"}
+                brand_exact = bool(not brand_unspecified and normalized_brand in doc_brands)
+                model_exact = bool(
+                    model_tokens
+                    and any(
+                        tok in doc_model_lower or tok in doc_title.lower() or tok in (doc_text or "").lower()
+                        for tok in model_tokens
+                    )
                 )
+                appliance_exact = bool(
+                    not normalized_appliance
+                    or normalized_appliance == "other_appliance"
+                    or doc_appliance == normalized_appliance
+                )
+
+                if not appliance_exact and doc_category != "warranty":
+                    compatibility = "appliance_mismatch"
+                    brand_compatible = False
+                elif doc_category == "warranty" and not brand_exact:
+                    compatibility = "generic_policy"
+                    brand_compatible = False
+                elif brand_exact and model_exact:
+                    compatibility = "exact_match"
+                    brand_compatible = True
+                elif brand_exact:
+                    compatibility = "compatible_brand"
+                    brand_compatible = True
+                elif doc_is_generic and brand_unspecified:
+                    compatibility = "generic_compatible"
+                    brand_compatible = True
+                elif doc_is_generic:
+                    compatibility = "generic_compatible"
+                    brand_compatible = True
+                else:
+                    # Named manufacturer differs from customer's requested brand -> incompatible!
+                    compatibility = "brand_mismatch"
+                    brand_compatible = False
+
+                brand_bonus = 0.16 if brand_exact else (-0.25 if compatibility == "brand_mismatch" else 0.0)
                 appliance_bonus = (
                     0.18
-                    if normalized_appliance and meta.get("appliance_type") == normalized_appliance
+                    if normalized_appliance and doc_appliance == normalized_appliance
                     else 0.0
                 )
+                model_bonus = 0.14 if model_exact else 0.0
                 combined_score = round(
-                    min(1.0, 0.55 * cosine_sim + 0.30 * lexical_overlap + brand_bonus + appliance_bonus),
+                    max(
+                        0.0,
+                        min(
+                            1.0,
+                            0.55 * cosine_sim
+                            + 0.30 * lexical_overlap
+                            + brand_bonus
+                            + appliance_bonus
+                            + model_bonus,
+                        ),
+                    ),
                     3,
                 )
                 results.append(
                     {
                         "chunkId": chunk_id,
                         "docSlug": meta.get("doc_slug", ""),
-                        "title": meta.get("title", "Appliance Guide"),
-                        "applianceType": meta.get("appliance_type", "other_appliance"),
-                        "brand": meta.get("brand", "Generic"),
-                        "model": meta.get("model", ""),
-                        "category": meta.get("category", "troubleshooting"),
+                        "title": doc_title or "Appliance Guide",
+                        "applianceType": doc_appliance,
+                        "brand": doc_brand_raw,
+                        "model": doc_model_raw,
+                        "category": doc_category,
                         "sourceAttribution": meta.get(
-                            "source_attribution", "ResolveAI Knowledge Base"
+                            "source_attribution", "TechCare AI Knowledge Base"
                         ),
                         "snippet": (doc_text or "").strip(),
                         "relevanceScore": combined_score,
+                        "compatibility": compatibility,
+                        "brandCompatible": brand_compatible,
+                        "modelMatch": model_exact,
                     }
                 )
 
-        results.sort(key=lambda item: item["relevanceScore"], reverse=True)
+        tier_rank = {
+            "exact_match": 4,
+            "compatible_brand": 3,
+            "generic_compatible": 2,
+            "generic_policy": 1,
+            "brand_mismatch": 0,
+            "appliance_mismatch": 0,
+        }
+        results.sort(
+            key=lambda item: (tier_rank.get(item.get("compatibility", ""), 0), item["relevanceScore"]),
+            reverse=True,
+        )
         return results[:top_k]

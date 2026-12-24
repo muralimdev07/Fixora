@@ -24,7 +24,6 @@ export type CustomerTabParamList = {
         initialQuery?: string;
       }
     | undefined;
-  Shops: undefined;
   History: { initialFilter?: 'ALL' | 'ACTIVE' | 'ESCALATED' | 'RESOLVED' } | undefined;
   Profile: undefined;
 };

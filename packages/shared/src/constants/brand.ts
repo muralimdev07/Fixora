@@ -1,18 +1,17 @@
 import type {
   DiagnosisRecord,
   RepairHistoryEntry,
-  RepairShop,
   ResolveApplianceType,
 } from '../types';
 
 export const BRAND = {
-  name: 'ResolveAI',
+  name: 'TechCare AI',
   tagline: 'Intelligent Appliance Support & Resolution.',
   headline: 'Agentic AI Support. Faster Complaint Resolution. Trusted Care.',
   description:
     'An agentic AI-powered customer support and complaint resolution platform for the home appliances industry—combining manual-grounded troubleshooting, ticket tracking, duplicate recognition, and technician escalation.',
-  supportEmail: 'support@resolveai.platform',
-  copyright: '© 2026 ResolveAI. All rights reserved.',
+  supportEmail: 'support@techcare.ai',
+  copyright: '© 2026 TechCare AI. All rights reserved.',
 } as const;
 
 export const RESOLVEAI_APPLIANCES: Array<{
@@ -136,7 +135,7 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
     stepNumber: '02',
     title: 'Five specialized agents inspect & match.',
     description:
-      'ResolveAI checks your open ticket history, flags safety risks, and searches brand manuals and error-code documentation.',
+      'TechCare AI checks your open ticket history, flags safety risks, and searches brand manuals and error-code documentation.',
   },
   {
     stepNumber: '03',
@@ -154,10 +153,10 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
 
 export const ABOUT_COPY = {
   title: 'End-to-end complaint resolution for the modern home appliances industry.',
-  lead: 'ResolveAI unifies multi-agent reasoning, manual-grounded retrieval, and structured ticket tracking in one platform.',
+  lead: 'TechCare AI unifies multi-agent reasoning, manual-grounded retrieval, and structured ticket tracking in one platform.',
   paragraphs: [
-    'Traditional appliance support forces customers to repeat themselves across fragmented tickets while agents manually hunt through PDFs for brand error codes. ResolveAI connects a five-agent LangGraph workflow directly with verified MySQL complaint history and ChromaDB product documentation.',
-    'Built with strict safety boundaries and human confirmation before ticket closure, ResolveAI reduces preventable escalations while routing genuinely complex or hazardous faults to operations managers and specialized technicians.',
+    'Traditional appliance support forces customers to repeat themselves across fragmented tickets while agents manually hunt through PDFs for brand error codes. TechCare AI connects a five-agent LangGraph workflow directly with verified MySQL complaint history and ChromaDB product documentation.',
+    'Built with strict safety boundaries and human confirmation before ticket closure, TechCare AI reduces preventable escalations while routing genuinely complex or hazardous faults to operations managers and specialized technicians.',
   ],
   highlights: [
     { label: '5-Agent LangGraph Flow', value: 'Triage, history, RAG, tickets & escalation' },
@@ -167,7 +166,7 @@ export const ABOUT_COPY = {
 };
 
 export const INITIAL_ASSISTANT_MESSAGE =
-  "Hello! I'm your ResolveAI Support Agent. Share your appliance type, brand, model, and what problem you're facing (plus an optional photo of any error code or visible symptom) to open or update a support ticket.";
+  "Hello! I'm your TechCare AI Support Agent. Share your appliance type, brand, model, and what problem you're facing (plus an optional photo of any error code or visible symptom) to open or update a support ticket.";
 
 export const QUICK_DIAGNOSIS_PROMPTS = [
   'My Samsung washing machine shows 4C / 4E water supply error and will not fill.',
@@ -178,5 +177,4 @@ export const QUICK_DIAGNOSIS_PROMPTS = [
 
 // Preserved empty placeholders solely for legacy symbol compatibility in older imports.
 export const SAMPLE_DIAGNOSES: DiagnosisRecord[] = [];
-export const SAMPLE_REPAIR_SHOPS: RepairShop[] = [];
 export const SAMPLE_REPAIR_HISTORY: RepairHistoryEntry[] = [];

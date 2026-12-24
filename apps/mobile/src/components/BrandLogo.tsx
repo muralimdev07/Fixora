@@ -23,9 +23,9 @@ export function BrandLogo({
         ]}
       >
         <Ionicons
-          name="scan-outline"
-          size={compact ? 18 : 20}
-          color={inverted ? '#38BDF8' : COLORS.cyanBright}
+          name="sparkles"
+          size={compact ? 17 : 19}
+          color={inverted ? '#EA580C' : '#FFFFFF'}
         />
       </View>
       <View>
@@ -63,9 +63,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeInverted: {
-    backgroundColor: 'rgba(37, 99, 235, 0.25)',
+    backgroundColor: '#FFF7ED',
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.4)',
+    borderColor: '#FED7AA',
   },
   badgeCompact: {
     width: 32,
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   titleInverted: {
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   titleCompact: {
     fontSize: 15,
@@ -87,10 +87,10 @@ const styles = StyleSheet.create({
   tagline: {
     fontSize: 11,
     fontWeight: '600',
-    color: COLORS.cyan,
+    color: COLORS.primary,
     marginTop: 1,
   },
   taglineInverted: {
-    color: '#38BDF8',
+    color: '#EA580C',
   },
 });

@@ -13,6 +13,8 @@ dist/
 build/
 .expo/
 web-build/
+*.apk
+*.aab
 
 # Logs & OS files
 npm-debug.log*

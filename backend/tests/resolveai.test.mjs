@@ -11,6 +11,8 @@ process.env.ADMIN_INVITE_CODE = 'RESOLVEAI-TEST-ADMIN';
 
 const { pool } = await import('../src/config/db.js');
 const { aiServiceClient } = await import('../src/services/aiServiceClient.js');
+const { secondaryVisionDeps } = await import('../src/controllers/complaintController.js');
+const { analyzeApplianceImage } = await import('../src/services/geminiVisionService.js');
 const { default: app } = await import('../src/app.js');
 
 const users = [
@@ -170,6 +172,27 @@ mock.method(aiServiceClient, 'resolveComplaint', async (payload) => {
   };
 });
 
+mock.method(aiServiceClient, 'askAssistant', async (payload) => {
+  const q = String(payload.question || '').toLowerCase();
+  const isBurning = q.includes('burning');
+  return {
+    answer: isBurning
+      ? 'Stop using the microwave and unplug it safely before booking technician inspection.'
+      : 'Check the air filter and thermostat settings first.',
+    intent: isBurning ? 'safety_critical' : 'troubleshooting',
+    detectedAppliance: payload.appliance_type || (isBurning ? 'microwave' : 'other_appliance'),
+    detectedBrand: payload.brand || null,
+    errorCodes: [],
+    safetyWarning: isBurning ? 'Do not open the microwave casing due to high-voltage capacitor hazard.' : '',
+    followUpQuestions: ['Did a circuit breaker trip?'],
+    ragSources: [],
+    groundedBy: 'gemini_general_guidance',
+    recommendFormalComplaint: isBurning,
+    geminiAvailable: true,
+    ragAvailable: true,
+  };
+});
+
 mock.method(aiServiceClient, 'runEscalationScan', async () => ({
   scanned: true,
   escalatedCount: 0,
@@ -298,16 +321,59 @@ mock.method(pool, 'query', async (sql, params = []) => {
     return [{ affectedRows: 1 }];
   }
 
-  if (norm.startsWith("UPDATE complaints SET status = CASE WHEN status = 'Open'")) {
-    const c = complaints.find((x) => x.id === Number(params[0]));
-    if (c && c.status === 'Open') c.status = 'In Progress';
+  if (norm.startsWith("UPDATE complaints SET status = CASE WHEN status IN ('Open', 'Escalated') THEN 'Assigned'")) {
+    const [techAssignStatus, cid] = params;
+    const c = complaints.find((x) => x.id === Number(cid));
+    if (c) {
+      if (['Open', 'Escalated'].includes(c.status)) c.status = 'Assigned';
+      c.technician_assignment_status = techAssignStatus;
+    }
+    return [{ affectedRows: 1 }];
+  }
+
+  if (norm.startsWith("UPDATE complaints SET status = CASE WHEN status IN ('Open', 'Assigned', 'Escalated') THEN 'In Progress'")) {
+    const [techAssignStatus, cid] = params;
+    const c = complaints.find((x) => x.id === Number(cid));
+    if (c) {
+      if (['Open', 'Assigned', 'Escalated'].includes(c.status)) c.status = 'In Progress';
+      c.technician_assignment_status = techAssignStatus;
+    }
+    return [{ affectedRows: 1 }];
+  }
+
+  if (norm.startsWith("UPDATE complaints SET status = 'Awaiting Customer Confirmation'")) {
+    const [techAssignStatus, cid] = params;
+    const c = complaints.find((x) => x.id === Number(cid));
+    if (c) {
+      c.status = 'Awaiting Customer Confirmation';
+      c.customer_confirmation_status = 'pending';
+      c.technician_assignment_status = techAssignStatus;
+    }
+    return [{ affectedRows: 1 }];
+  }
+
+  if (norm.startsWith("UPDATE complaints SET status = CASE WHEN status <> 'Resolved' THEN 'Escalated'")) {
+    const [techAssignStatus, cid] = params;
+    const c = complaints.find((x) => x.id === Number(cid));
+    if (c) {
+      if (c.status !== 'Resolved') c.status = 'Escalated';
+      c.escalation_status = 'escalated';
+      c.technician_assignment_status = techAssignStatus;
+    }
     return [{ affectedRows: 1 }];
   }
 
   if (norm.startsWith('UPDATE complaints SET status = ?')) {
-    const [status, , , , , cid] = params;
+    const status = params[0];
+    const escalation_status = params[1];
+    const customer_confirmation_status = params[2];
+    const cid = params[params.length - 1];
     const c = complaints.find((x) => x.id === Number(cid));
-    if (c) c.status = status;
+    if (c) {
+      c.status = status;
+      c.escalation_status = escalation_status;
+      c.customer_confirmation_status = customer_confirmation_status;
+    }
     return [{ affectedRows: 1 }];
   }
 
@@ -399,6 +465,27 @@ mock.method(pool, 'query', async (sql, params = []) => {
       if (technician_notes) b.technician_notes = technician_notes;
     }
     return [{ affectedRows: 1 }];
+  }
+
+  if (norm.startsWith('SELECT id, ticket_code, issue_summary, ai_solution_summary FROM complaints WHERE id IN')) {
+    const idSet = new Set(params.map(Number));
+    return [complaints.filter((c) => idSet.has(c.id))];
+  }
+
+  if (norm.includes('FROM technician_bookings b') && norm.includes('WHERE b.complaint_id IN')) {
+    const idSet = new Set(params.map(Number));
+    return [bookings.filter((b) => idSet.has(b.complaint_id)).map((b) => {
+      const tu = users.find((x) => x.id === b.technician_user_id);
+      return {
+        ...b,
+        technician_name: tu?.full_name || null,
+        service_area: 'Chennai Central',
+      };
+    })];
+  }
+
+  if (norm.startsWith('SELECT id FROM technician_bookings WHERE complaint_id = ? AND technician_user_id = ?')) {
+    return [bookings.filter((b) => b.complaint_id === Number(params[0]) && b.technician_user_id === Number(params[1]))];
   }
 
   if (norm.includes('FROM technician_bookings b') && norm.includes('WHERE b.complaint_id = ?')) {
@@ -534,6 +621,11 @@ test('Customer complaint -> repeat escalation -> confirmation -> Admin Dashboard
   });
   assert.equal(accepted.status, 200);
   assert.equal(accepted.body.booking.status, 'Accepted');
+  assert.ok(
+    complaintMessages.some((m) =>
+      String(m.message_text || '').includes('Your technician is booked')
+    )
+  );
 
   // 6. Customer confirms resolution
   const confirm = await api(`/api/complaints/${complaintId}/confirm-resolution`, customerToken, {
@@ -633,4 +725,429 @@ test('Separate Customer/Technician registration & login enforce role isolation a
     body: JSON.stringify({ complaintId: 1, technicianUserId: techReg.body.user.id }),
   });
   assert.equal(techHitBookingCreate.status, 403);
+});
+
+test('Complaint image upload reaches secondary Gemini Vision analysis while text-only complaints stay intact', async () => {
+  const customerToken = makeToken(users[0]);
+  let capturedVisionArgs = null;
+
+  const visionSpy = mock.method(
+    secondaryVisionDeps,
+    'analyzeApplianceImage',
+    async (options) => {
+      capturedVisionArgs = options;
+      return analyzeApplianceImage({
+        ...options,
+        generateContentFn: async () => ({
+          text: JSON.stringify({
+            appliance_type: 'front_load_washing_machine',
+            detected_appliance_id: 'washing_machine',
+            condition_classification: 'visible_damage',
+            fault_category: 'water_leakage',
+            visible_observations: ['Water puddle beneath the front door seal'],
+            audio_observations: [],
+            identified_components: ['Rubber door gasket'],
+            possible_faults: ['Possible worn or torn door gasket allowing water leakage'],
+            supporting_evidence: [
+              {
+                fault: 'Possible worn or torn door gasket allowing water leakage',
+                visual_evidence: ['Water puddle beneath the front door seal'],
+                audio_evidence: [],
+                symptom_evidence: ['Water pooling below front door seal'],
+                assumptions_and_gaps: ['Internal hose connections are not visible from outside'],
+              },
+            ],
+            missing_information: {
+              missing_details: ['Drain hose condition behind the unit'],
+              follow_up_questions: ['Does leaking occur only during spin cycles?'],
+            },
+            verification_status: 'unverified_visual_assessment',
+            safety_risk: {
+              level: 'moderate',
+              hazards: ['Standing water near appliance base'],
+              immediate_actions: ['Unplug the appliance and dry the surrounding floor.'],
+              summary: 'Moisture near floor requires disconnecting power before inspection.',
+            },
+            repair_priority: {
+              level: 'high',
+              reason: 'Active water leakage observed during operation.',
+            },
+            recommended_next_steps: ['Unplug washer before wiping the door seal.'],
+            professional_help_required: true,
+            potential_causes: ['Possibility: Damaged door seal or loose drain clamp'],
+            confidence_and_limitations: {
+              confidenceLevel: 'medium',
+              summary: 'External puddle observed; internal plumbing not visible.',
+              limitations: ['Cannot inspect rear drain pump or internal hoses from external photo.'],
+            },
+          }),
+        }),
+      });
+    }
+  );
+
+  try {
+    const form = new FormData();
+    form.append('applianceType', 'washing_machine');
+    form.append('brand', 'Samsung');
+    form.append('model', 'WW70');
+    form.append('description', 'Water pooling below front door seal during wash cycle');
+    form.append(
+      'image',
+      new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])], { type: 'image/jpeg' }),
+      'washer-leak.jpg'
+    );
+
+    const imageUploadRes = await fetch(`${baseUrl}/api/complaints`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${customerToken}`,
+      },
+      body: form,
+    });
+    const imageBody = await imageUploadRes.json();
+
+    assert.equal(imageUploadRes.status, 201);
+    assert.ok(capturedVisionArgs, 'Expected analyzeApplianceImage to be called');
+    assert.equal(capturedVisionArgs.applianceType, 'washing_machine');
+    assert.equal(capturedVisionArgs.images.length, 1);
+    assert.equal(Buffer.isBuffer(capturedVisionArgs.images[0].buffer), true);
+    assert.equal(capturedVisionArgs.images[0].mimeType, 'image/jpeg');
+    assert.equal(
+      capturedVisionArgs.reportedSymptoms[0],
+      'Water pooling below front door seal during wash cycle'
+    );
+
+    const visionContext = imageBody.aiSummary.visionContext;
+    assert.ok(visionContext);
+    assert.equal(visionContext.error_note, undefined);
+    assert.equal(visionContext.safety_risk, 'moderate');
+    assert.equal(visionContext.confidence_level, 'medium');
+    assert.ok(visionContext.visible_observations.some((o) => /puddle|door seal/i.test(o)));
+
+    // Text-only submission still skips secondary vision cleanly
+    const textOnlyRes = await api('/api/complaints', customerToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        applianceType: 'washing_machine',
+        brand: 'Samsung',
+        description: 'Dry drum cycle stops with error code 5C on panel',
+      }),
+    });
+    assert.equal(textOnlyRes.status, 201);
+    assert.equal(textOnlyRes.body.aiSummary.visionContext, null);
+  } finally {
+    visionSpy.mock.restore();
+  }
+});
+
+test('Seven-status lifecycle transitions and invalid transition rejection', async () => {
+  const adminToken = makeToken(users[1]);
+  const customerToken = makeToken(users[0]);
+
+  const created = await api('/api/complaints', customerToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      applianceType: 'washing_machine',
+      brand: 'Samsung',
+      model: 'WW70',
+      description: 'Drain error 5C during spin.',
+    }),
+  });
+  assert.equal(created.status, 201);
+  const cid = created.body.ticket.id;
+
+  // Admin transitions ticket cleanly to Resolved then Closed
+  const toResolved = await api(`/api/admin/complaints/${cid}/status`, adminToken, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'Resolved', adminNotes: 'Verified drain fix' }),
+  });
+  assert.equal(toResolved.status, 200);
+  assert.equal(toResolved.body.complaint.status, 'Resolved');
+  assert.equal(toResolved.body.complaint.escalationStatus, 'none');
+  assert.equal(toResolved.body.complaint.customerConfirmationStatus, 'confirmed');
+
+  const toClosed = await api(`/api/admin/complaints/${cid}/status`, adminToken, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'Closed', adminNotes: 'Final archive close' }),
+  });
+  assert.equal(toClosed.status, 200);
+  assert.equal(toClosed.body.complaint.status, 'Closed');
+
+  // Cannot transition directly from Closed -> In Progress (invalid lifecycle jump)
+  const invalidJump = await api(`/api/admin/complaints/${cid}/status`, adminToken, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'In Progress' }),
+  });
+  assert.equal(invalidJump.status, 400);
+  assert.match(invalidJump.body.message, /Invalid status transition/i);
+});
+
+test('Scenario 11 & History Enrichment: cross-customer & unassigned tech isolation + parent/remarks metadata', async () => {
+  const customerAToken = makeToken(users[0]);
+  const techToken = makeToken(users[2]);
+
+  // Register a second customer cleanly
+  const custBReg = await api('/api/auth/customer/register', null, {
+    method: 'POST',
+    body: JSON.stringify({
+      fullName: 'Vikram Other',
+      email: 'vikram.other@resolveai.test',
+      phone: '+91 9000011111',
+      password: 'Password123!',
+    }),
+  });
+  assert.equal(custBReg.status, 201);
+  const customerBToken = custBReg.body.token;
+
+  const createdA = await api('/api/complaints', customerAToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      applianceType: 'washing_machine',
+      brand: 'Samsung',
+      model: 'WW70',
+      description: 'Drain pump rattle with 5C error code.',
+    }),
+  });
+  assert.equal(createdA.status, 201);
+  const cidA = createdA.body.ticket.id;
+
+  // Customer B cannot read Customer A detail and does not see it in Customer B list
+  const custBList = await api('/api/complaints', customerBToken);
+  assert.equal(custBList.status, 200);
+  assert.equal(custBList.body.complaints.some((c) => c.id === cidA), false);
+
+  const custBForbidden = await api(`/api/complaints/${cidA}`, customerBToken);
+  assert.equal(custBForbidden.status, 403);
+
+  // Unassigned technician cannot view arbitrary customer ticket detail
+  const unassignedTechForbidden = await api(`/api/complaints/${cidA}`, techToken);
+  assert.equal(unassignedTechForbidden.status, 403);
+});
+
+test('Technician registration stores expertise in Technician Mode and Customer Need-Technician matching finds exact & alias matches', async () => {
+  const acTechReg = await api('/api/auth/technician/register', null, {
+    method: 'POST',
+    body: JSON.stringify({
+      fullName: 'Karthik HVAC Specialist',
+      email: 'karthik.ac@resolveai.test',
+      phone: '+91 9840011223',
+      password: 'Password123!',
+      applianceExpertise: ['air_conditioner'],
+      brandExpertise: ['Daikin', 'Voltas'],
+      serviceArea: 'Chennai South',
+    }),
+  });
+  assert.equal(acTechReg.status, 201);
+  assert.equal(acTechReg.body.user.role, 'technician');
+  assert.ok(acTechReg.body.technicianProfile);
+  assert.deepEqual(acTechReg.body.technicianProfile.applianceExpertise, ['air_conditioner']);
+
+  const customerToken = makeToken(users[0]);
+
+  // Customer searches using an alias (split_air_conditioner) + brand Daikin -> finds registered AC specialist with exactBrandMatch=true
+  const aliasMatch = await api(
+    '/api/technicians?applianceType=split_air_conditioner&brand=Daikin',
+    customerToken
+  );
+  assert.equal(aliasMatch.status, 200);
+  const karthik = aliasMatch.body.technicians.find((t) => t.email === 'karthik.ac@resolveai.test');
+  assert.ok(karthik);
+  assert.equal(karthik.exactBrandMatch, true);
+
+  // Customer searches for microwave when no registered microwave technician exists -> returns empty array
+  const noMicrowaveTech = await api('/api/technicians?applianceType=microwave&brand=LG', customerToken);
+  assert.equal(noMicrowaveTech.status, 200);
+  assert.equal(noMicrowaveTech.body.technicians.length, 0);
+
+  // Fallback other_appliance query keeps available Technician Mode specialists reachable
+  const otherTech = await api('/api/technicians?applianceType=other_appliance', customerToken);
+  assert.equal(otherTech.status, 200);
+  assert.ok(otherTech.body.technicians.length >= 1);
+});
+
+test('POST /api/assistant/ask answers conversationally without creating MySQL complaint tickets and validates auth/input', async () => {
+  const customerToken = makeToken(users[0]);
+
+  const unauth = await api('/api/assistant/ask', null, {
+    method: 'POST',
+    body: JSON.stringify({ question: 'My microwave has a burning smell' }),
+  });
+  assert.equal(unauth.status, 401);
+
+  const tooShort = await api('/api/assistant/ask', customerToken, {
+    method: 'POST',
+    body: JSON.stringify({ question: 'a' }),
+  });
+  assert.equal(tooShort.status, 400);
+
+  const beforeCount = complaints.length;
+  const res = await api('/api/assistant/ask', customerToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      question: 'My microwave is not turning on and some burning smell also comes.',
+      conversationHistory: [{ role: 'user', content: 'Previous session note' }],
+    }),
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.intent, 'safety_critical');
+  assert.equal(res.body.recommendFormalComplaint, true);
+  assert.ok(res.body.safetyWarning.includes('high-voltage'));
+  // Conversational Ask AI must NOT automatically create a complaint ticket
+  assert.equal(complaints.length, beforeCount);
+});
+
+test('POST /api/complaints serializes concurrent duplicate submits per customer and forwards confirmRecurrence cleanly', async () => {
+  const concurrentCustomer = {
+    id: 88,
+    full_name: 'Concurrent Customer',
+    email: 'concurrent@resolveai.test',
+    role: 'customer',
+  };
+  users.push(concurrentCustomer);
+  const token = makeToken(concurrentCustomer);
+
+  // Override mock briefly so simulated async delay proves withUserSubmissionLock serializes calls in Node
+  const origResolve = aiServiceClient.resolveComplaint;
+  let callIndex = 0;
+  let capturedConfirmFlag = false;
+  let simTicket = null;
+  aiServiceClient.resolveComplaint = async (payload) => {
+    callIndex += 1;
+    const myOrder = callIndex;
+    await new Promise((r) => setTimeout(r, 35));
+    if (payload.confirm_recurrence) {
+      capturedConfirmFlag = true;
+    }
+    if (myOrder === 1) {
+      const cid = nextComplaintId++;
+      simTicket = {
+        id: cid,
+        ticket_code: `RSV-20261222-CONC${cid}`,
+        user_id: payload.user_id,
+        appliance_type: payload.appliance_type,
+        brand: payload.brand,
+        model: payload.model,
+        complaint_category: 'noise_or_vibration',
+        issue_summary: 'LG AC unusual noise',
+        issue_signature: 'noise_or_vibration:noise',
+        description: payload.complaint_text,
+        priority: 'medium',
+        safety_risk: 'low',
+        status: 'Escalated',
+        repeat_count: 1,
+        parent_ticket_id: null,
+        ai_solution_summary: 'Forwarded to specialist.',
+        rag_sources_json: '[]',
+        safety_warnings_json: '[]',
+        agent_trace_json: '[]',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      complaints.push(simTicket);
+      return {
+        ticket: simTicket,
+        ticketCode: simTicket.ticket_code,
+        status: 'Escalated',
+        isRepeatComplaint: false,
+        repeatCount: 1,
+        ticketAction: 'create_new_ticket',
+        complaintCategory: 'noise_or_vibration',
+        priority: 'medium',
+        safetyRisk: 'low',
+        agentTrace: [],
+      };
+    }
+
+    if (myOrder === 2) {
+      return {
+        ticket: simTicket,
+        ticketCode: simTicket.ticket_code,
+        status: 'Escalated',
+        isRepeatComplaint: true,
+        repeatCount: 2,
+        ticketAction: 'update_existing_ticket',
+        matchedTicketCode: simTicket.ticket_code,
+        matchedPreviousDiagnosis: 'LG AC unusual noise',
+        matchedPreviousSolution: 'Forwarded to specialist.',
+        complaintCategory: 'noise_or_vibration',
+        brand: payload.brand,
+        applianceType: payload.appliance_type,
+        priority: 'medium',
+        safetyRisk: 'low',
+        agentTrace: [],
+      };
+    }
+
+    return {
+      ticket: simTicket,
+      ticketCode: simTicket.ticket_code,
+      status: 'Resolved',
+      isRepeatComplaint: true,
+      recurrenceConfirmationNeeded: !payload.confirm_recurrence,
+      repeatCount: 2,
+      parentTicketId: simTicket.id,
+      matchedTicketCode: simTicket.ticket_code,
+      matchedPreviousDiagnosis: 'LG AC unusual noise',
+      matchedPreviousSolution: 'Fan blade realigned.',
+      ticketAction: payload.confirm_recurrence ? 'create_new_ticket' : 'ask_recurrence_confirmation',
+      complaintCategory: 'noise_or_vibration',
+      priority: 'medium',
+      safetyRisk: 'low',
+      agentTrace: [],
+    };
+  };
+
+  try {
+    const [resA, resB] = await Promise.all([
+      api('/api/complaints', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          applianceType: 'air_conditioner',
+          brand: 'LG',
+          description: 'My LG AC is making unusual noise.',
+        }),
+      }),
+      api('/api/complaints', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          applianceType: 'air_conditioner',
+          brand: 'LG',
+          description: 'My LG AC is making unusual noise.',
+        }),
+      }),
+    ]);
+
+    const userTickets = complaints.filter((c) => c.user_id === concurrentCustomer.id);
+    assert.equal(userTickets.length, 1);
+    assert.deepEqual([resA.status, resB.status].sort(), [200, 201]);
+    const reusedRes = resA.status === 200 ? resA : resB;
+    assert.equal(reusedRes.body.duplicatePrevented, true);
+    assert.match(reusedRes.body.message, /No new ticket has been created/i);
+
+    const promptRes = await api('/api/complaints', token, {
+      method: 'POST',
+      body: JSON.stringify({
+        applianceType: 'air_conditioner',
+        brand: 'LG',
+        description: 'My LG AC noise returned again.',
+      }),
+    });
+    assert.equal(promptRes.status, 200);
+    assert.equal(promptRes.body.recurrenceConfirmationNeeded, true);
+
+    const confirmRes = await api('/api/complaints', token, {
+      method: 'POST',
+      body: JSON.stringify({
+        applianceType: 'air_conditioner',
+        brand: 'LG',
+        description: 'My LG AC noise returned again.',
+        confirmRecurrence: true,
+      }),
+    });
+    assert.equal(confirmRes.status, 201);
+    assert.equal(capturedConfirmFlag, true);
+  } finally {
+    aiServiceClient.resolveComplaint = origResolve;
+  }
 });
